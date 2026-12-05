@@ -77,6 +77,8 @@
   <!-- 3D Viewport Container -->
   <div id="canvas-container"></div>
   <div class="lap-vignette"></div>
+  <!-- 3D Pinned Anatomy Labels Layer -->
+  <div id="anatomy-labels-layer" class="fixed inset-0 z-10 pointer-events-none overflow-hidden hidden"></div>
 
   <!-- Top HUD Bar -->
   <header id="top-hud" class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
@@ -91,10 +93,26 @@
       <div id="hud-status" class="text-xs sm:text-sm font-medium text-emerald-300">สถานะ: กำลังผ่าตัด</div>
     </div>
 
-    <div class="glass-panel rounded-xl px-3 py-1.5 flex items-center gap-2 pointer-events-auto">
+    <div class="glass-panel rounded-xl px-3 py-1.5 flex flex-wrap items-center gap-2 pointer-events-auto">
       <div id="hud-hover" class="hidden md:block text-xs text-slate-300 pr-2 border-r border-slate-700/80">
         เป้าหมาย: -
       </div>
+      <button
+        id="btn-toggle-mode"
+        type="button"
+        title="สลับระหว่างโหมดเรียนรู้และโหมดสอบ"
+        class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer bg-sky-700/85 hover:bg-sky-600 border-sky-400/40 text-white"
+      >
+        โหมด: เรียนรู้
+      </button>
+      <button
+        id="btn-open-guide"
+        type="button"
+        title="เปิดคู่มือและหลักการผ่าตัด (H)"
+        class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-600/85 hover:bg-amber-500 text-white border border-amber-400/40 transition cursor-pointer"
+      >
+        คู่มือ [H]
+      </button>
       <button
         id="btn-reset-cam"
         type="button"
@@ -130,9 +148,35 @@
   <!-- Floating Cursor Target Tooltip -->
   <div id="cursor-tooltip" class="fixed z-30 pointer-events-none hidden px-2.5 py-1.5 rounded-lg text-xs font-semibold shadow-xl border backdrop-blur-md whitespace-nowrap transition-opacity duration-75"></div>
 
-  <!-- Left Side: 5-Step Surgical Checklist & Progress Bars -->
-  <aside class="fixed top-20 left-3 z-20 w-[calc(100vw-1.5rem)] max-w-[272px] hidden lg:flex flex-col gap-2.5 pointer-events-none">
-    <div class="glass-panel rounded-2xl p-3.5 pointer-events-auto">
+  <!-- Left Side: Clinical Teaching Coach Card + 5-Step Surgical Checklist & Progress Bars -->
+  <aside class="fixed top-20 left-3 z-20 w-[min(calc(100vw-1.5rem),288px)] flex flex-col gap-2.5 pointer-events-none">
+    <div id="teaching-coach-card" class="glass-panel rounded-2xl p-3 pointer-events-auto border border-emerald-400/30">
+      <div class="flex items-center justify-between gap-2 mb-1.5">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span id="coach-step-badge" class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 shrink-0">ขั้นที่ 1/5</span>
+          <span id="coach-step-title" class="text-xs font-bold text-white truncate">เปิดมุมมอง Calot's Triangle</span>
+        </div>
+        <button id="btn-toggle-coach" type="button" class="text-[11px] px-1.5 py-0.5 rounded bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-600/40 cursor-pointer shrink-0">ซ่อน</button>
+      </div>
+      <div id="coach-card-body" class="space-y-2">
+        <div>
+          <div class="flex justify-between text-[11px] text-slate-300 mb-1">
+            <span>ความคืบหน้าขั้นนี้</span>
+            <span id="coach-progress-text" class="font-bold text-amber-300">0%</span>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+            <div id="coach-progress-bar" class="h-full bg-emerald-400 transition-all duration-150" style="width: 0%"></div>
+          </div>
+        </div>
+        <div id="coach-action-text" class="text-[11px] text-sky-200 leading-relaxed bg-sky-950/45 border border-sky-500/25 rounded-lg p-2">-</div>
+        <div id="coach-rationale-wrap" class="text-[11px] text-emerald-100/95 leading-relaxed bg-emerald-950/35 border border-emerald-500/25 rounded-lg p-2">
+          <span class="font-bold text-emerald-300">เหตุผลทางศัลยกรรม:</span>
+          <span id="coach-rationale-text">-</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="glass-panel rounded-2xl p-3.5 pointer-events-auto hidden lg:block">
       <div class="flex items-center justify-between mb-2">
         <h2 class="text-xs font-bold uppercase tracking-wider text-sky-300">ลำดับขั้นหัตถการ (CVS)</h2>
         <span class="text-[11px] text-slate-400">5 ขั้นตอน</span>
@@ -140,7 +184,7 @@
       <ul id="step-checklist" class="space-y-1.5 text-xs leading-relaxed"></ul>
     </div>
 
-    <div class="glass-panel rounded-2xl p-3.5 space-y-3 pointer-events-auto">
+    <div class="glass-panel rounded-2xl p-3.5 space-y-3 pointer-events-auto hidden lg:block">
       <div>
         <div class="flex justify-between text-[11px] mb-1">
           <span id="label-exposure" class="text-slate-200 font-medium">Calot's Triangle: 0%</span>
@@ -267,6 +311,28 @@
             <div class="rounded-xl bg-slate-900/70 border border-slate-700/60 p-3.5">
               <div class="text-xs font-semibold text-slate-400 mb-1.5">เงื่อนไขและความเสี่ยงของเคส</div>
               <div id="briefing-risk-text" class="text-xs sm:text-sm text-slate-200 space-y-1 leading-relaxed">-</div>
+            </div>
+
+            <div class="rounded-xl bg-slate-900/70 border border-slate-700/60 p-3.5">
+              <div class="text-xs font-semibold text-slate-400 mb-2">เลือกรูปแบบการฝึก (Mode)</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button
+                  id="btn-mode-learning"
+                  type="button"
+                  class="text-left p-2.5 rounded-xl border transition cursor-pointer bg-emerald-600/25 border-emerald-400 text-white"
+                >
+                  <div class="text-xs font-bold text-emerald-300">🎓 โหมดเรียนรู้ (แนะนำ นศ.แพทย์)</div>
+                  <div class="text-[11px] text-slate-200 mt-0.5">มีป้ายกายวิภาค 3 มิติ คำอธิบาย CVS และเตือนเมื่อเสี่ยงตัดผิด</div>
+                </button>
+                <button
+                  id="btn-mode-exam"
+                  type="button"
+                  class="text-left p-2.5 rounded-xl border transition cursor-pointer bg-slate-800/70 hover:bg-slate-800 border-slate-700/70 text-slate-200"
+                >
+                  <div class="text-xs font-bold text-amber-300">📝 โหมดสอบ (ทดสอบจริง)</div>
+                  <div class="text-[11px] text-slate-300 mt-0.5">ปิดป้ายชื่อและตัวช่วย ทดสอบการแยกกายวิภาคด้วยตนเอง</div>
+                </button>
+              </div>
             </div>
 
             <div class="rounded-xl bg-sky-950/40 border border-sky-500/30 p-3.5 flex items-center justify-between">
@@ -409,6 +475,56 @@
         >
           เคสถัดไป
         </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Interactive Surgical Learning Guide Modal -->
+  <div id="guide-modal" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 hidden">
+    <div class="glass-panel rounded-2xl w-full max-w-3xl max-h-[90vh] overflow-hidden flex flex-col border border-amber-400/30">
+      <div class="px-5 py-4 border-b border-slate-700/70 flex items-center justify-between gap-2 bg-slate-900/65">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-white">คู่มือการผ่าตัดถุงน้ำดีผ่านกล้องสำหรับนักศึกษาแพทย์</h2>
+          <p class="text-xs text-slate-300 mt-0.5">หลัก Critical View of Safety (CVS) และวิธีใช้งานเครื่องมือ</p>
+        </div>
+        <button id="btn-close-guide" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 cursor-pointer">
+          ปิด [Esc]
+        </button>
+      </div>
+      <div class="p-5 overflow-y-auto custom-scroll space-y-4 text-xs sm:text-sm text-slate-200 leading-relaxed">
+        <div class="rounded-xl bg-emerald-950/40 border border-emerald-500/35 p-3.5 space-y-1.5">
+          <div class="font-bold text-emerald-300">1. หลัก Critical View of Safety (Strasberg's CVS)</div>
+          <div>• เคลียร์ไขมันและพังผืดบริเวณ <b>Calot's Triangle</b> ให้เห็นโครงสร้างชัดเจน</div>
+          <div>• ยืนยันว่าเห็นเพียง <b>2 โครงสร้าง</b> ที่เข้าสู่ถุงน้ำดีเท่านั้น คือ <b>Cystic Duct</b> และ <b>Cystic Artery</b></div>
+          <div>• ห้ามหนีบหรือตัด <b>Common Bile Duct (CBD)</b> โดยเด็ดขาด เพื่อป้องกัน Bile Duct Injury</div>
+        </div>
+
+        <div class="rounded-xl bg-slate-900/75 border border-slate-700/60 p-3.5 space-y-1.5">
+          <div class="font-bold text-sky-300">2. ลำดับ 5 ขั้นตอนและเครื่องมือ [1]–[6]</div>
+          <div><b>ขั้นที่ 1 — [1] Grasper:</b> คลิกซ้ายและลากถุงน้ำดีสีเขียวเพื่อดึงรั้งเปิดมุมมอง Calot's Triangle ให้ถึง 80% <i>(เคสที่มีพังผืดหนาต้องใช้ [4] Hook Cautery เลาะพังผืดออกก่อน)</i></div>
+          <div><b>ขั้นที่ 2 — [2] Clip Applier:</b> หนีบคลิปให้ครบ 2 ตัวที่ <b>Cystic Duct</b> (สีเขียวอ่อน) และ 2 ตัวที่ <b>Cystic Artery</b> (สีแดง)</div>
+          <div><b>ขั้นที่ 3 — [3] Scissors:</b> ตัดเฉพาะ Cystic Duct และ Cystic Artery ที่หนีบคลิปครบแล้ว</div>
+          <div><b>ขั้นที่ 4 — [4] Hook Cautery:</b> คลิกหรือลากบนถุงน้ำดีเพื่อเลาะออกจากเตียงตับจนครบ 100%</div>
+          <div><b>ขั้นที่ 5 — [5] Specimen Bag:</b> คลิกที่ถุงน้ำดีหรือถุงเก็บชิ้นเนื้อเพื่อเก็บปิดหัตถการ</div>
+          <div class="text-slate-300"><i>* [6] Suction ใช้ดูดเลือดหรือน้ำดีกรณีเกิดการรั่วไหล</i></div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="rounded-xl bg-slate-900/75 border border-slate-700/60 p-3.5 space-y-1.5">
+            <div class="font-bold text-amber-300">3. สีของกายวิภาคในซีน 3 มิติ</div>
+            <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span><span><b>ถุงน้ำดี:</b> สีเขียวขนาดใหญ่</span></div>
+            <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-lime-400"></span><span><b>Cystic Duct:</b> ท่อสีเขียวอ่อน (หนีบ 2 แล้วตัด)</span></div>
+            <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span><span><b>Cystic Artery:</b> เส้นเลือดสีแดง (หนีบ 2 แล้วตัด)</span></div>
+            <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span><span><b>Common Bile Duct:</b> ท่อสีส้ม (ห้ามตัด!)</span></div>
+          </div>
+          <div class="rounded-xl bg-slate-900/75 border border-slate-700/60 p-3.5 space-y-1.5">
+            <div class="font-bold text-cyan-300">4. การควบคุมกล้อง Laparoscope</div>
+            <div>• <b>หมุนกล้อง:</b> คลิกขวาค้าง หรือ Alt + คลิกซ้ายลาก</div>
+            <div>• <b>ซูมเข้า–ออก:</b> หมุน Scroll Wheel</div>
+            <div>• <b>เลื่อนจุดโฟกัส:</b> คลิกกลางค้าง หรือ Shift + คลิกซ้ายลาก</div>
+            <div>• <b>รีเซ็ตมุมกล้อง:</b> กดปุ่ม R | <b>คู่มือ:</b> กด H</div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -1199,8 +1315,13 @@
       cysticDuct.hitMesh || cysticDuct.mesh,
       cysticArtery.hitMesh || cysticArtery.mesh,
       commonBileDuct.mesh,
-      denseAdhesionMesh
+      denseAdhesionMesh,
+      bagMesh
     ];
+
+    function getVisibleRaycastTargets() {
+      return raycastTargets.filter((obj) => obj && obj.visible && (!obj.parent || obj.parent.visible));
+    }
 
     // 3D Surgical Instrument Model Rig
     const toolRigGroup = new THREE.Group();
@@ -1424,6 +1545,8 @@
       adhesionClearProgress: 0,
       detachmentProgress: 0,
       baggingProgress: 0,
+      learningMode: true,
+      cbdSafetyShieldUsed: false,
       debriefNotes: [],
       hasSavedResult: false
     };
@@ -1644,6 +1767,7 @@
       specimenBagGroup.visible = false;
 
       calotsOverlayMesh.visible = true;
+      calotsOverlayMesh.material.opacity = 0.56;
       calotsOverlayMesh.scale.set(1.0, 1.0, 1.0);
 
       cysticDuct.basePos.copy(cfg.cysticDuctPos);
@@ -1667,6 +1791,7 @@
       gameState.exposureProgress = 0;
       gameState.detachmentProgress = 0;
       gameState.baggingProgress = 0;
+      gameState.cbdSafetyShieldUsed = false;
       gameState.startingScore = cfg.startingScore;
       gameState.currentScore = cfg.startingScore;
       gameState.targetTimeSeconds = cfg.targetTimeSeconds;
@@ -1718,9 +1843,13 @@
     }
 
     function autoAdvanceToolIfReady(toastMessage) {
-      const nextTool = getRecommendedTool();
-      if (nextTool && gameState.activeTool !== nextTool) {
-        selectTool(nextTool);
+      if (gameState.learningMode) {
+        const nextTool = getRecommendedTool();
+        if (nextTool && gameState.activeTool !== nextTool) {
+          selectTool(nextTool);
+        }
+      } else {
+        refreshHud();
       }
       if (toastMessage) {
         showAlert(toastMessage, false);
@@ -1733,11 +1862,17 @@
       gameState.exposureProgress = THREE.MathUtils.clamp(gameState.exposureProgress + delta, 0, 1);
       const overlayScale = Math.max(0.15, 1 - gameState.exposureProgress * 0.85);
       calotsOverlayMesh.scale.set(overlayScale, overlayScale, overlayScale);
-      if (gameState.exposureProgress >= 0.99) {
+      const fadeRatio = Math.max(0, 1 - gameState.exposureProgress / gameState.requiredExposure);
+      calotsOverlayMesh.material.opacity = 0.56 * fadeRatio;
+      if (isExposureComplete()) {
         calotsOverlayMesh.visible = false;
       }
       if (!wasComplete && isExposureComplete()) {
-        autoAdvanceToolIfReady("เปิดมุมมอง Calot's Triangle สำเร็จ! สลับเป็น Clip Applier [2] เพื่อหนีบคลิป");
+        autoAdvanceToolIfReady(
+          gameState.learningMode
+            ? "เปิดมุมมอง Calot's Triangle สำเร็จ! สลับเป็น Clip Applier [2] เพื่อหนีบคลิป"
+            : "เปิดมุมมอง Calot's Triangle ครบ 80% แล้ว"
+        );
         return;
       }
       refreshHud();
@@ -1830,6 +1965,10 @@
           label = `✂️ ${struct.structureName} — พร้อมตัด!`;
           toneClass = 'bg-emerald-950/95 border-emerald-400/70 text-emerald-100';
         }
+      } else if (hitObj === bagMesh) {
+        hudName = 'Specimen Bag (ถุงเก็บชิ้นเนื้อ)';
+        label = `🛍️ Specimen Bag — คลิกเพื่อเก็บถุงน้ำดี (${Math.round(gameState.baggingProgress * 100)}%)`;
+        toneClass = 'bg-emerald-950/95 border-emerald-400/70 text-emerald-100';
       } else if (hitObj === denseAdhesionMesh) {
         hudName = 'พังผืดหนา (Adhesions)';
         const pct = Math.round(gameState.adhesionClearProgress * 100);
@@ -1909,7 +2048,7 @@
       if (e.button !== 0) return;
 
       raycaster.setFromCamera(pointerNDC, camera);
-      const hits = raycaster.intersectObjects(raycastTargets, false);
+      const hits = raycaster.intersectObjects(getVisibleRaycastTargets(), false);
       if (hits.length === 0) return;
 
       const hit = hits[0];
@@ -2031,6 +2170,15 @@
           }
         }
       } else if (gameState.activeTool === 'Scissors') {
+        if (matchedStruct.role === 'Danger' && gameState.learningMode && !gameState.cbdSafetyShieldUsed) {
+          gameState.cbdSafetyShieldUsed = true;
+          gameState.complicationCount++;
+          recordDebriefNote(`เกือบตัด ${matchedStruct.structureName} (ระบบป้องกันในโหมดเรียนรู้เตือนทัน)`);
+          audioManager.playWarningAlert();
+          showAlert(`⚠️ เกือบตัด ${matchedStruct.structureName}! นี่คือท่อน้ำดีหลัก หากตัดจะเกิด Bile Duct Injury ร้ายแรง (-10 คะแนน • เตือนครั้งที่ 1)`, true);
+          addScore(-10);
+          return;
+        }
         const res = matchedStruct.tryCut();
         if (res.ok) {
           audioManager.playSafeCut();
@@ -2102,7 +2250,7 @@
       }
 
       raycaster.setFromCamera(pointerNDC, camera);
-      const hits = raycaster.intersectObjects(raycastTargets, false);
+      const hits = raycaster.intersectObjects(getVisibleRaycastTargets(), false);
       const hitObj = hits.length > 0 ? hits[0].object : null;
 
       if (isHookDragging && gameState.activeTool === 'HookCautery' && hits.length > 0) {
@@ -2138,6 +2286,11 @@
 
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
+        const guideVisible = !document.getElementById('guide-modal').classList.contains('hidden');
+        if (guideVisible) {
+          document.getElementById('guide-modal').classList.add('hidden');
+          return;
+        }
         const briefingVisible = !document.getElementById('briefing-modal').classList.contains('hidden');
         const resultVisible = !document.getElementById('result-modal').classList.contains('hidden');
         const resetVisible = !document.getElementById('reset-confirm-modal').classList.contains('hidden');
@@ -2147,6 +2300,16 @@
         }
         if (briefingVisible || resultVisible) return;
         togglePauseMenu(!gameState.isPaused);
+        return;
+      }
+
+      if (e.key === 'h' || e.key === 'H') {
+        const guideModal = document.getElementById('guide-modal');
+        if (guideModal) {
+          const willOpen = guideModal.classList.contains('hidden');
+          guideModal.classList.toggle('hidden');
+          if (willOpen) hideCursorTooltip();
+        }
         return;
       }
 
@@ -2173,7 +2336,7 @@
     // 8. UI WIRING (TOOLBAR, BRIEFING, RECORDS, PAUSE, RESULT & HUD)
     // =========================================================================
     function updateToolbarClasses() {
-      const recTool = getRecommendedTool();
+      const recTool = gameState.learningMode ? getRecommendedTool() : null;
       document.querySelectorAll('.tool-btn').forEach((btn) => {
         const active = btn.dataset.tool === gameState.activeTool;
         const recommended = !active && btn.dataset.tool === recTool;
@@ -2186,6 +2349,55 @@
         }
       });
     }
+
+    function setLearningMode(enabled) {
+      gameState.learningMode = Boolean(enabled);
+      const toggleBtn = document.getElementById('btn-toggle-mode');
+      if (toggleBtn) {
+        toggleBtn.textContent = gameState.learningMode ? 'โหมด: เรียนรู้' : 'โหมด: สอบ';
+        toggleBtn.className = gameState.learningMode
+          ? 'px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer bg-sky-700/85 hover:bg-sky-600 border-sky-400/40 text-white'
+          : 'px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer bg-amber-700/85 hover:bg-amber-600 border-amber-400/40 text-white';
+      }
+      const btnLearn = document.getElementById('btn-mode-learning');
+      const btnExam = document.getElementById('btn-mode-exam');
+      if (btnLearn && btnExam) {
+        btnLearn.className = gameState.learningMode
+          ? 'text-left p-2.5 rounded-xl border transition cursor-pointer bg-emerald-600/25 border-emerald-400 text-white'
+          : 'text-left p-2.5 rounded-xl border transition cursor-pointer bg-slate-800/70 hover:bg-slate-800 border-slate-700/70 text-slate-200';
+        btnExam.className = !gameState.learningMode
+          ? 'text-left p-2.5 rounded-xl border transition cursor-pointer bg-amber-600/25 border-amber-400 text-white'
+          : 'text-left p-2.5 rounded-xl border transition cursor-pointer bg-slate-800/70 hover:bg-slate-800 border-slate-700/70 text-slate-200';
+      }
+      refreshHud();
+    }
+
+    document.getElementById('btn-toggle-mode').addEventListener('click', () => {
+      setLearningMode(!gameState.learningMode);
+      showAlert(
+        gameState.learningMode
+          ? 'เปิดโหมดเรียนรู้: แสดงป้ายกายวิภาค 3 มิติ คำอธิบาย CVS และตัวช่วยเตือน'
+          : 'เปิดโหมดสอบ: ซ่อนป้ายกายวิภาคและตัวช่วยเพื่อทดสอบจริง',
+        false
+      );
+    });
+    document.getElementById('btn-mode-learning').addEventListener('click', () => setLearningMode(true));
+    document.getElementById('btn-mode-exam').addEventListener('click', () => setLearningMode(false));
+
+    document.getElementById('btn-open-guide').addEventListener('click', () => {
+      hideCursorTooltip();
+      document.getElementById('guide-modal').classList.remove('hidden');
+    });
+    document.getElementById('btn-close-guide').addEventListener('click', () => {
+      document.getElementById('guide-modal').classList.add('hidden');
+    });
+
+    let isCoachCollapsed = false;
+    document.getElementById('btn-toggle-coach').addEventListener('click', () => {
+      isCoachCollapsed = !isCoachCollapsed;
+      document.getElementById('coach-card-body').classList.toggle('hidden', isCoachCollapsed);
+      document.getElementById('btn-toggle-coach').textContent = isCoachCollapsed ? 'แสดง' : 'ซ่อน';
+    });
 
     function selectTool(toolName) {
       gameState.activeTool = toolName;
@@ -2382,6 +2594,97 @@
       return 'คำแนะนำ: เสร็จสิ้นทุกขั้นตอนแล้ว';
     }
 
+    function getCoachStepData() {
+      if (gameState.procedureState !== 'InProgress') {
+        return {
+          badge: 'สรุปผล',
+          title: 'จบหัตถการแล้ว',
+          pct: 100,
+          pctLabel: '100%',
+          action: 'ตรวจสอบคะแนน เกรด และคำแนะนำในหน้าต่างสรุปผล',
+          rationale: 'การทบทวนข้อผิดพลาดหลังผ่าตัดช่วยลดภาวะแทรกซ้อนในผู้ป่วยจริง'
+        };
+      }
+      if (!isAdhesionCleared()) {
+        const pct = Math.round(gameState.adhesionClearProgress * 100);
+        return {
+          badge: 'ขั้นที่ 1/5',
+          title: 'เลาะพังผืดหนา (Adhesiolysis)',
+          pct,
+          pctLabel: `${pct}%`,
+          action: 'กด [4] Hook Cautery คลิกหรือลากบนพังผืดสีเหลืองรอบถุงน้ำดี',
+          rationale: 'ต้องเลาะพังผืดออกก่อนดึงรั้ง เพื่อไม่ให้ดึงรั้งผิดแนวและเห็น Calot\'s Triangle ชัดเจน'
+        };
+      }
+      if (!isExposureComplete()) {
+        const pct = Math.round(gameState.exposureProgress * 100);
+        const normPct = Math.min(100, Math.round((gameState.exposureProgress / gameState.requiredExposure) * 100));
+        return {
+          badge: 'ขั้นที่ 1/5',
+          title: "เปิดมุมมอง Calot's Triangle",
+          pct: normPct,
+          pctLabel: `${pct}% / 80%`,
+          action: 'กด [1] Grasper แล้วคลิกซ้ายลากบนถุงน้ำดี (สีเขียว) เพื่อดึงรั้งเปิดมุมมอง',
+          rationale: "การดึงรั้งถุงน้ำดีช่วยกาง Calot's Triangle ให้แยกเห็น Cystic Duct และ Cystic Artery ออกจาก Common Bile Duct ชัดเจน (Strasberg CVS)"
+        };
+      }
+      const totalClips = cysticDuct.currentClips + cysticArtery.currentClips;
+      const totalReq = cysticDuct.requiredClips + cysticArtery.requiredClips;
+      if (totalClips < totalReq) {
+        const pct = Math.round((totalClips / totalReq) * 100);
+        return {
+          badge: 'ขั้นที่ 2/5',
+          title: 'หนีบคลิปปิดท่อและหลอดเลือด',
+          pct,
+          pctLabel: `${totalClips}/${totalReq} คลิป`,
+          action: `กด [2] Clip Applier คลิกหนีบ Cystic Duct (${cysticDuct.currentClips}/2) และ Cystic Artery (${cysticArtery.currentClips}/2)`,
+          rationale: 'ต้องหนีบคลิปทั้ง 2 โครงสร้างก่อนตัดเสมอ เพื่อป้องกันน้ำดีรั่ว (Bile Leak) และเลือดออกรุนแรง (Bleeding)'
+        };
+      }
+      if (!areTargetStructuresCut()) {
+        const cutCount = (cysticDuct.isCut ? 1 : 0) + (cysticArtery.isCut ? 1 : 0);
+        return {
+          badge: 'ขั้นที่ 3/5',
+          title: 'ตัด Cystic Duct & Artery',
+          pct: Math.round((cutCount / 2) * 100),
+          pctLabel: `${cutCount}/2 เส้น`,
+          action: 'กด [3] Scissors คลิกตัด Cystic Duct (เขียว) และ Cystic Artery (แดง) — ห้ามตัด Common Bile Duct (ส้ม)!',
+          rationale: 'เมื่อหนีบคลิปครบและยืนยันว่าไม่ใช่ Common Bile Duct แล้ว จึงตัดได้อย่างปลอดภัย'
+        };
+      }
+      if (!isDetachedComplete()) {
+        const pct = Math.round(gameState.detachmentProgress * 100);
+        return {
+          badge: 'ขั้นที่ 4/5',
+          title: 'เลาะถุงน้ำดีออกจากเตียงตับ',
+          pct,
+          pctLabel: `${pct}%`,
+          action: 'กด [4] Hook Cautery คลิกหรือลากบนถุงน้ำดีเพื่อเลาะออกจาก Liver Bed',
+          rationale: 'ใช้จี้ไฟฟ้าเลาะถุงน้ำดีออกจากเตียงตับพร้อมห้ามเลือดตามแนวระนาบที่ถูกต้อง'
+        };
+      }
+      const bagPct = Math.round(gameState.baggingProgress * 100);
+      return {
+        badge: 'ขั้นที่ 5/5',
+        title: 'เก็บถุงน้ำดีใส่ Specimen Bag',
+        pct: bagPct,
+        pctLabel: `${bagPct}%`,
+        action: 'กด [5] Specimen Bag คลิกที่ถุงน้ำดีหรือถุงเก็บชิ้นเนื้อ',
+        rationale: 'นำถุงน้ำดีใส่ถุงเก็บชิ้นเนื้อก่อนดึงออก เพื่อป้องกันน้ำดีหรือนิ่วปนเปื้อนในช่องท้องและแผลผ่าตัด'
+      };
+    }
+
+    function updateCoachCard() {
+      const data = getCoachStepData();
+      document.getElementById('coach-step-badge').textContent = data.badge;
+      document.getElementById('coach-step-title').textContent = data.title;
+      document.getElementById('coach-progress-text').textContent = data.pctLabel;
+      document.getElementById('coach-progress-bar').style.width = `${data.pct}%`;
+      document.getElementById('coach-action-text').textContent = `สิ่งที่ต้องทำ: ${data.action}`;
+      document.getElementById('coach-rationale-text').textContent = data.rationale;
+      document.getElementById('coach-rationale-wrap').classList.toggle('hidden', !gameState.learningMode);
+    }
+
     function refreshHud() {
       const cfg = getActiveCase();
       document.getElementById('hud-case-badge').textContent = `เคส: ${cfg.caseTitle}`;
@@ -2390,6 +2693,7 @@
       document.getElementById('hud-status').textContent = `สถานะ: ${getThaiStateText(gameState.procedureState)}`;
       document.getElementById('action-hint-bar').textContent = buildActionHint();
       updateToolbarClasses();
+      updateCoachCard();
 
       const expPct = Math.round(gameState.exposureProgress * 100);
       document.getElementById('label-exposure').textContent = isExposureComplete()
@@ -2439,8 +2743,151 @@
     }
 
     // =========================================================================
-    // 10. MAIN RENDER & SIMULATION LOOP
+    // 10. 3D PINNED ANATOMY LABELS & MAIN RENDER LOOP
     // =========================================================================
+    const anatomyLabelsLayer = document.getElementById('anatomy-labels-layer');
+    const labelProjVec = new THREE.Vector3();
+
+    function isModalOverlayOpen() {
+      return !document.getElementById('briefing-modal').classList.contains('hidden') ||
+             !document.getElementById('pause-modal').classList.contains('hidden') ||
+             !document.getElementById('result-modal').classList.contains('hidden') ||
+             !document.getElementById('guide-modal').classList.contains('hidden') ||
+             !document.getElementById('reset-confirm-modal').classList.contains('hidden');
+    }
+
+    const anatomyLabelSpecs = [
+      {
+        id: 'liver',
+        tone: 'bg-rose-950/85 border-rose-400/50 text-rose-100',
+        isVisible: () => true,
+        getText: () => 'Liver (ตับ)',
+        getWorldPos: (out) => {
+          liverMesh.getWorldPosition(out);
+          out.x += 0.15;
+          out.y -= 0.25;
+          out.z += 0.30;
+        }
+      },
+      {
+        id: 'gallbladder',
+        tone: 'bg-emerald-950/90 border-emerald-400/70 text-emerald-100',
+        isVisible: () => gallbladderGroup.visible,
+        getText: () => 'Gallbladder (ถุงน้ำดี)',
+        getWorldPos: (out) => {
+          gallbladderBodyMesh.getWorldPosition(out);
+          out.y += 0.28;
+        }
+      },
+      {
+        id: 'adhesion',
+        tone: 'bg-amber-950/90 border-amber-400/70 text-amber-100',
+        isVisible: () => denseAdhesionMesh.visible,
+        getText: () => `พังผืดหนา (${Math.round(gameState.adhesionClearProgress * 100)}%)`,
+        getWorldPos: (out) => {
+          denseAdhesionMesh.getWorldPosition(out);
+          out.y += 0.26;
+        }
+      },
+      {
+        id: 'calots',
+        tone: 'bg-yellow-950/90 border-yellow-400/70 text-yellow-100',
+        isVisible: () => calotsOverlayMesh.visible && isAdhesionCleared(),
+        getText: () => `Calot's Triangle (${Math.round(gameState.exposureProgress * 100)}%)`,
+        getWorldPos: (out) => {
+          calotsZoneGroup.getWorldPosition(out);
+          out.y += 0.16;
+        }
+      },
+      {
+        id: 'cystic_duct',
+        tone: 'bg-lime-950/90 border-lime-400/70 text-lime-100',
+        isVisible: () => cysticDuct.mesh.visible,
+        getText: () => {
+          if (cysticDuct.currentClips >= cysticDuct.requiredClips) return 'Cystic Duct (พร้อมตัด ✂️)';
+          return `Cystic Duct (คลิป ${cysticDuct.currentClips}/${cysticDuct.requiredClips})`;
+        },
+        getWorldPos: (out) => {
+          cysticDuct.mesh.getWorldPosition(out);
+          out.x += 0.08;
+        }
+      },
+      {
+        id: 'cystic_artery',
+        tone: 'bg-rose-950/90 border-rose-400/75 text-rose-100',
+        isVisible: () => cysticArtery.mesh.visible,
+        getText: () => {
+          if (cysticArtery.currentClips >= cysticArtery.requiredClips) return 'Cystic Artery (พร้อมตัด ✂️)';
+          return `Cystic Artery (คลิป ${cysticArtery.currentClips}/${cysticArtery.requiredClips})`;
+        },
+        getWorldPos: (out) => {
+          cysticArtery.mesh.getWorldPosition(out);
+          out.y += 0.16;
+        }
+      },
+      {
+        id: 'cbd',
+        tone: 'bg-amber-950/95 border-amber-400/85 text-amber-200',
+        isVisible: () => commonBileDuct.mesh.visible,
+        getText: () => '⚠️ Common Bile Duct (ห้ามตัด!)',
+        getWorldPos: (out) => {
+          commonBileDuct.mesh.getWorldPosition(out);
+          out.x -= 0.12;
+          out.y -= 0.10;
+        }
+      },
+      {
+        id: 'bag',
+        tone: 'bg-sky-950/90 border-sky-400/75 text-sky-100',
+        isVisible: () => specimenBagGroup.visible,
+        getText: () => 'Specimen Bag (ถุงเก็บชิ้นเนื้อ)',
+        getWorldPos: (out) => {
+          specimenBagGroup.getWorldPosition(out);
+          out.y += 0.45;
+        }
+      }
+    ];
+
+    const anatomyLabelElements = anatomyLabelSpecs.map((spec) => {
+      const el = document.createElement('div');
+      el.dataset.anatomyLabel = spec.id;
+      el.className = `absolute top-0 left-0 px-2 py-0.5 rounded-full text-[11px] font-semibold border shadow-lg backdrop-blur-sm whitespace-nowrap ${spec.tone}`;
+      anatomyLabelsLayer.appendChild(el);
+      return { spec, el };
+    });
+
+    function updateAnatomyLabels() {
+      const showLayer = gameState.learningMode &&
+                        gameState.procedureState === 'InProgress' &&
+                        !gameState.isPaused &&
+                        !isModalOverlayOpen();
+      anatomyLabelsLayer.classList.toggle('hidden', !showLayer);
+      if (!showLayer) return;
+
+      const rect = renderer.domElement.getBoundingClientRect();
+      anatomyLabelElements.forEach(({ spec, el }) => {
+        if (!spec.isVisible()) {
+          el.classList.add('hidden');
+          return;
+        }
+        spec.getWorldPos(labelProjVec);
+        labelProjVec.project(camera);
+        if (labelProjVec.z < -1 || labelProjVec.z > 1) {
+          el.classList.add('hidden');
+          return;
+        }
+        const x = (labelProjVec.x * 0.5 + 0.5) * rect.width;
+        const y = (-labelProjVec.y * 0.5 + 0.5) * rect.height;
+        if (x < 40 || x > rect.width - 40 || y < 56 || y > rect.height - 96) {
+          el.classList.add('hidden');
+          return;
+        }
+        el.textContent = spec.getText();
+        el.classList.remove('hidden');
+        el.style.transform = `translate(-50%, -100%) translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+      });
+    }
+
     let lastFrameTime = performance.now();
     let simClock = 0;
 
@@ -2469,12 +2916,12 @@
         }
 
         const pulseWave = 0.14 + 0.12 * Math.sin(simClock * 5.0);
-        const inProgress = gameState.procedureState === 'InProgress';
-        const needAdhesion = inProgress && !isAdhesionCleared();
-        const needExposure = inProgress && isAdhesionCleared() && !isExposureComplete();
-        const needClips = inProgress && isExposureComplete() && !(cysticDuct.currentClips >= cysticDuct.requiredClips && cysticArtery.currentClips >= cysticArtery.requiredClips);
-        const needCut = inProgress && isExposureComplete() && !needClips && !areTargetStructuresCut();
-        const needGbAction = inProgress && (needExposure || (areTargetStructuresCut() && !isBaggedComplete()));
+        const guideActive = gameState.learningMode && gameState.procedureState === 'InProgress';
+        const needAdhesion = guideActive && !isAdhesionCleared();
+        const needExposure = guideActive && isAdhesionCleared() && !isExposureComplete();
+        const needClips = guideActive && isExposureComplete() && !(cysticDuct.currentClips >= cysticDuct.requiredClips && cysticArtery.currentClips >= cysticArtery.requiredClips);
+        const needCut = guideActive && isExposureComplete() && !needClips && !areTargetStructuresCut();
+        const needGbAction = guideActive && (needExposure || (areTargetStructuresCut() && !isBaggedComplete()));
 
         if (denseAdhesionMesh.visible) {
           denseAdhesionMesh.material.emissive.set(needAdhesion ? '#f59e0b' : '#000000');
@@ -2527,7 +2974,7 @@
         gallbladderGroup.position.lerp(desiredGbPos, lerpAlpha);
 
         raycaster.setFromCamera(pointerNDC, camera);
-        const toolHits = raycaster.intersectObjects(raycastTargets, false);
+        const toolHits = raycaster.intersectObjects(getVisibleRaycastTargets(), false);
         const targetToolPos = toolHits.length > 0
           ? toolHits[0].point.clone().add(new THREE.Vector3(0, 0.03, 0))
           : raycaster.ray.origin.clone().addScaledVector(raycaster.ray.direction, 2.25);
@@ -2609,9 +3056,11 @@
         }
       }
 
+      updateAnatomyLabels();
       renderer.render(scene, camera);
     }
 
+    setLearningMode(true);
     previewCase(0);
     refreshHud();
     requestAnimationFrame(animate);
