@@ -127,6 +127,9 @@
     </div>
   </div>
 
+  <!-- Floating Cursor Target Tooltip -->
+  <div id="cursor-tooltip" class="fixed z-30 pointer-events-none hidden px-2.5 py-1.5 rounded-lg text-xs font-semibold shadow-xl border backdrop-blur-md whitespace-nowrap transition-opacity duration-75"></div>
+
   <!-- Left Side: 5-Step Surgical Checklist & Progress Bars -->
   <aside class="fixed top-20 left-3 z-20 w-[calc(100vw-1.5rem)] max-w-[272px] hidden lg:flex flex-col gap-2.5 pointer-events-none">
     <div class="glass-panel rounded-2xl p-3.5 pointer-events-auto">
@@ -1006,6 +1009,15 @@
       mesh.receiveShadow = true;
       group.add(mesh);
 
+      let hitMesh = null;
+      if (config.role === 'Target') {
+        hitMesh = new THREE.Mesh(
+          new THREE.TubeGeometry(curve, 24, config.radius * 2.1, 12, false),
+          new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+        );
+        group.add(hitMesh);
+      }
+
       breathingOrganGroup.add(group);
 
       const clipsGroup = new THREE.Group();
@@ -1028,6 +1040,7 @@
         baseScaleY: 1.0,
         group,
         mesh,
+        hitMesh,
         mat,
         clipsGroup,
 
@@ -1084,6 +1097,7 @@
             this.isDamaged = true;
             this.isCut = true;
             this.mesh.visible = false;
+            if (this.hitMesh) this.hitMesh.visible = false;
             return {
               ok: false,
               isCritical: true,
@@ -1094,6 +1108,7 @@
             this.isDamaged = true;
             this.isCut = true;
             this.mesh.visible = false;
+            if (this.hitMesh) this.hitMesh.visible = false;
             return {
               ok: false,
               isCritical: true,
@@ -1102,6 +1117,7 @@
           }
           this.isCut = true;
           this.mesh.visible = false;
+          if (this.hitMesh) this.hitMesh.visible = false;
           return {
             ok: true,
             isCritical: false,
@@ -1115,6 +1131,7 @@
           this.isDamaged = false;
           this.isHighlighted = false;
           this.mesh.visible = true;
+          if (this.hitMesh) this.hitMesh.visible = true;
           this.mat.color.copy(this.normalColor);
           this.mat.emissive.set('#000000');
           this.mat.emissiveIntensity = 0;
@@ -1179,8 +1196,8 @@
 
     const raycastTargets = [
       gallbladderBodyMesh,
-      cysticDuct.mesh,
-      cysticArtery.mesh,
+      cysticDuct.hitMesh || cysticDuct.mesh,
+      cysticArtery.hitMesh || cysticArtery.mesh,
       commonBileDuct.mesh,
       denseAdhesionMesh
     ];
@@ -1665,7 +1682,7 @@
       document.getElementById('result-modal').classList.add('hidden');
       document.getElementById('pause-modal').classList.add('hidden');
 
-      selectTool('Grasper');
+      selectTool(cfg.hasDenseAdhesions ? 'HookCautery' : 'Grasper');
       refreshHud();
     }
 
@@ -1676,9 +1693,105 @@
     const pointerNDC = new THREE.Vector2();
     let hoveredStructure = null;
     let isDraggingGb = false;
+    let isHookDragging = false;
+    let lastHookStepTime = 0;
     let lastPointerX = 0;
     let lastPointerY = 0;
     let camDragMode = null;
+
+    function findStructureByObject(obj) {
+      if (!obj) return null;
+      return allBiliaryStructures.find((s) => s.mesh === obj || s.hitMesh === obj) || null;
+    }
+
+    function getRecommendedTool() {
+      if (gameState.procedureState !== 'InProgress') return null;
+      if (!isAdhesionCleared()) return 'HookCautery';
+      if (!isExposureComplete()) return 'Grasper';
+      const clipsReady = cysticDuct.currentClips >= cysticDuct.requiredClips &&
+                         cysticArtery.currentClips >= cysticArtery.requiredClips;
+      if (!clipsReady) return 'ClipApplier';
+      if (!areTargetStructuresCut()) return 'Scissors';
+      if (!isDetachedComplete()) return 'HookCautery';
+      if (!isBaggedComplete()) return 'SpecimenBag';
+      return null;
+    }
+
+    function autoAdvanceToolIfReady(toastMessage) {
+      const nextTool = getRecommendedTool();
+      if (nextTool && gameState.activeTool !== nextTool) {
+        selectTool(nextTool);
+      }
+      if (toastMessage) {
+        showAlert(toastMessage, false);
+      }
+    }
+
+    function applyExposureDelta(delta) {
+      if (delta <= 0) return;
+      const wasComplete = isExposureComplete();
+      gameState.exposureProgress = THREE.MathUtils.clamp(gameState.exposureProgress + delta, 0, 1);
+      const overlayScale = Math.max(0.15, 1 - gameState.exposureProgress * 0.85);
+      calotsOverlayMesh.scale.set(overlayScale, overlayScale, overlayScale);
+      if (gameState.exposureProgress >= 0.99) {
+        calotsOverlayMesh.visible = false;
+      }
+      if (!wasComplete && isExposureComplete()) {
+        autoAdvanceToolIfReady("เปิดมุมมอง Calot's Triangle สำเร็จ! สลับเป็น Clip Applier [2] เพื่อหนีบคลิป");
+        return;
+      }
+      refreshHud();
+    }
+
+    function dissectAdhesionStep(hitPoint) {
+      const cfg = getActiveCase();
+      if (!cfg || !cfg.hasDenseAdhesions || isAdhesionCleared()) return false;
+      spawnCauterySpark(hitPoint);
+      gameState.adhesionClearProgress = Math.min(1, gameState.adhesionClearProgress + 0.34);
+      const scaleFactor = Math.max(0.15, 1 - gameState.adhesionClearProgress * 0.85);
+      denseAdhesionMesh.scale.set(scaleFactor, scaleFactor, scaleFactor);
+      if (isAdhesionCleared() || gameState.adhesionClearProgress >= 0.99) {
+        gameState.adhesionClearProgress = 1;
+        denseAdhesionMesh.visible = false;
+      }
+      audioManager.playDetachment();
+      const pct = Math.round(gameState.adhesionClearProgress * 100);
+      if (isAdhesionCleared()) {
+        autoAdvanceToolIfReady(`เลาะพังผืดสำเร็จ (${pct}%)! สลับเป็น Grasper [1] แล้วลากถุงน้ำดีเปิดมุมมอง`);
+      } else {
+        showAlert(`กำลังเลาะพังผืดรอบถุงน้ำดี (${pct}%)`, false);
+        refreshHud();
+      }
+      return true;
+    }
+
+    function detachGallbladderStep(hitPoint) {
+      if (isDetachedComplete()) {
+        showAlert('เลาะถุงน้ำดีออกจากเตียงตับครบแล้ว เลือก Specimen Bag [5] เพื่อเก็บชิ้นเนื้อ', false);
+        return;
+      }
+      if (!areTargetStructuresCut()) {
+        gameState.complicationCount++;
+        recordDebriefNote('เริ่มเลาะถุงน้ำดีออกจากเตียงตับก่อนตัด Cystic Duct และ Cystic Artery');
+        audioManager.playWarningAlert();
+        showAlert('ควรตัด Cystic Duct และ Cystic Artery ให้เรียบร้อยก่อนเลาะออกจากตับ! (-10 คะแนน)', true);
+        addScore(-10);
+        isHookDragging = false;
+        return;
+      }
+
+      spawnCauterySpark(hitPoint);
+      gameState.detachmentProgress = Math.min(1, gameState.detachmentProgress + 0.34);
+      audioManager.playDetachment();
+      addScore(10);
+      if (isDetachedComplete()) {
+        specimenBagGroup.visible = true;
+        isHookDragging = false;
+        autoAdvanceToolIfReady('เลาะถุงน้ำดีออกจากตับสำเร็จ 100%! สลับเป็น Specimen Bag [5] คลิกเพื่อเก็บชิ้นเนื้อ');
+      } else {
+        showAlert(`กำลังเลาะถุงน้ำดีออกจากตับ (${Math.round(gameState.detachmentProgress * 100)}%) (+10 คะแนน)`, false);
+      }
+    }
 
     function updatePointerNDC(clientX, clientY) {
       const rect = renderer.domElement.getBoundingClientRect();
@@ -1686,19 +1799,93 @@
       pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
     }
 
+    function hideCursorTooltip() {
+      const tip = document.getElementById('cursor-tooltip');
+      if (tip) tip.classList.add('hidden');
+    }
+
+    function updateCursorTooltip(clientX, clientY, hitObj) {
+      const tip = document.getElementById('cursor-tooltip');
+      const hoverEl = document.getElementById('hud-hover');
+      if (!tip || gameState.isPaused || gameState.procedureState !== 'InProgress' || !hitObj) {
+        hideCursorTooltip();
+        if (hoverEl) hoverEl.textContent = 'เป้าหมาย: -';
+        return;
+      }
+
+      let label = '';
+      let hudName = '-';
+      let toneClass = 'bg-slate-900/92 border-sky-400/50 text-sky-100';
+
+      const struct = findStructureByObject(hitObj);
+      if (struct) {
+        hudName = struct.structureName;
+        if (struct.role === 'Danger') {
+          label = `⚠️ ${struct.structureName} — ห้ามหนีบ/ห้ามตัด!`;
+          toneClass = 'bg-rose-950/95 border-rose-400/70 text-rose-100';
+        } else if (struct.currentClips < struct.requiredClips) {
+          label = `🎯 ${struct.structureName} (คลิป ${struct.currentClips}/${struct.requiredClips})`;
+          toneClass = 'bg-sky-950/95 border-sky-400/60 text-sky-100';
+        } else {
+          label = `✂️ ${struct.structureName} — พร้อมตัด!`;
+          toneClass = 'bg-emerald-950/95 border-emerald-400/70 text-emerald-100';
+        }
+      } else if (hitObj === denseAdhesionMesh) {
+        hudName = 'พังผืดหนา (Adhesions)';
+        const pct = Math.round(gameState.adhesionClearProgress * 100);
+        label = `🟠 พังผืดหนา — ใช้ Hook Cautery [4] คลิก/ลากเพื่อเลาะ (${pct}%)`;
+        toneClass = 'bg-amber-950/95 border-amber-400/60 text-amber-100';
+      } else if (hitObj === gallbladderBodyMesh) {
+        hudName = 'ถุงน้ำดี (Gallbladder)';
+        if (!isAdhesionCleared()) {
+          label = '🟠 ถุงน้ำดี — เลาะพังผืดออกก่อน';
+          toneClass = 'bg-amber-950/95 border-amber-400/60 text-amber-100';
+        } else if (!isExposureComplete()) {
+          label = `🟢 ถุงน้ำดี — ลากเพื่อเปิดมุมมอง (${Math.round(gameState.exposureProgress * 100)}%)`;
+          toneClass = 'bg-emerald-950/95 border-emerald-400/60 text-emerald-100';
+        } else if (!areTargetStructuresCut()) {
+          label = '🟢 ถุงน้ำดี — หนีบและตัดท่อ/หลอดเลือดก่อน';
+          toneClass = 'bg-slate-900/95 border-slate-400/50 text-slate-100';
+        } else if (!isDetachedComplete()) {
+          label = `🔥 ถุงน้ำดี — คลิก/ลากเพื่อเลาะออกจากเตียงตับ (${Math.round(gameState.detachmentProgress * 100)}%)`;
+          toneClass = 'bg-amber-950/95 border-amber-400/70 text-amber-100';
+        } else if (!isBaggedComplete()) {
+          label = `🛍️ ถุงน้ำดี — คลิกเพื่อเก็บใส่ถุง (${Math.round(gameState.baggingProgress * 100)}%)`;
+          toneClass = 'bg-emerald-950/95 border-emerald-400/70 text-emerald-100';
+        }
+      }
+
+      if (hoverEl) hoverEl.textContent = `เป้าหมาย: ${hudName}`;
+
+      if (!label) {
+        hideCursorTooltip();
+        return;
+      }
+
+      tip.textContent = label;
+      tip.className = `fixed z-30 pointer-events-none px-2.5 py-1.5 rounded-lg text-xs font-semibold shadow-xl border backdrop-blur-md whitespace-nowrap transition-opacity duration-75 ${toneClass}`;
+      tip.classList.remove('hidden');
+
+      const pad = 12;
+      const tipRect = tip.getBoundingClientRect();
+      const left = Math.min(window.innerWidth - tipRect.width - pad, Math.max(pad, clientX + 14));
+      const top = Math.min(window.innerHeight - tipRect.height - pad, Math.max(pad, clientY + 14));
+      tip.style.left = `${left}px`;
+      tip.style.top = `${top}px`;
+    }
+
     function setHoveredStructure(nextStruct) {
       if (hoveredStructure === nextStruct) return;
       if (hoveredStructure) hoveredStructure.setHighlighted(false);
       hoveredStructure = nextStruct;
       if (hoveredStructure) hoveredStructure.setHighlighted(true);
-
-      const hoverEl = document.getElementById('hud-hover');
-      if (hoverEl) {
-        hoverEl.textContent = hoveredStructure ? `เป้าหมาย: ${hoveredStructure.structureName}` : 'เป้าหมาย: -';
-      }
     }
 
     renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+    renderer.domElement.addEventListener('pointerleave', () => {
+      hideCursorTooltip();
+      setHoveredStructure(null);
+    });
 
     renderer.domElement.addEventListener('pointerdown', (e) => {
       if (gameState.isPaused || gameState.procedureState !== 'InProgress') return;
@@ -1710,10 +1897,12 @@
 
       if (e.button === 2 || (e.button === 0 && e.altKey)) {
         camDragMode = 'orbit';
+        hideCursorTooltip();
         return;
       }
       if (e.button === 1 || (e.button === 0 && e.shiftKey)) {
         camDragMode = 'pan';
+        hideCursorTooltip();
         return;
       }
 
@@ -1728,8 +1917,19 @@
 
       if (gameState.activeTool === 'Grasper') {
         if (hitObj === gallbladderBodyMesh) {
+          const cfg = getActiveCase();
+          if (cfg && cfg.hasDenseAdhesions && !isAdhesionCleared()) {
+            gameState.complicationCount++;
+            recordDebriefNote('พยายามดึงรั้งถุงน้ำดีขณะที่ยังมีพังผืดหนาปกคลุม');
+            audioManager.playWarningAlert();
+            showAlert('พังผืดยังหนาอยู่ ควรใช้ Hook Cautery [4] เลาะพังผืดออกก่อนดึงรั้ง (-10 คะแนน)', true);
+            addScore(-10);
+            isDraggingGb = false;
+            return;
+          }
           isDraggingGb = true;
           triggerToolAnimation('Grasper');
+          applyExposureDelta(0.08);
         }
         return;
       }
@@ -1750,52 +1950,15 @@
 
       if (gameState.activeTool === 'HookCautery') {
         triggerToolAnimation('HookCautery');
-        const cfg = getActiveCase();
+        isHookDragging = true;
+        lastHookStepTime = performance.now();
 
-        if (cfg && cfg.hasDenseAdhesions && !isAdhesionCleared() && hitObj === denseAdhesionMesh) {
-          spawnCauterySpark(hit.point);
-          gameState.adhesionClearProgress = Math.min(1, gameState.adhesionClearProgress + 0.35);
-          const scaleFactor = Math.max(0.15, 1 - gameState.adhesionClearProgress * 0.85);
-          denseAdhesionMesh.scale.set(scaleFactor, scaleFactor, scaleFactor);
-          if (gameState.adhesionClearProgress >= 0.99) {
-            denseAdhesionMesh.visible = false;
-          }
-          audioManager.playDetachment();
-          const pct = Math.round(gameState.adhesionClearProgress * 100);
-          showAlert(
-            isAdhesionCleared()
-              ? `เลาะพังผืดสำเร็จ (${pct}%)! ใช้ Grasper ดึงรั้งเปิด Calot's Triangle ต่อได้`
-              : `กำลังเลาะพังผืดรอบถุงน้ำดี (${pct}%)`,
-            false
-          );
-          refreshHud();
+        if (hitObj === denseAdhesionMesh && dissectAdhesionStep(hit.point)) {
           return;
         }
 
         if (hitObj === gallbladderBodyMesh) {
-          if (isDetachedComplete()) {
-            showAlert('เลาะถุงน้ำดีออกจากเตียงตับครบแล้ว เลือก Specimen Bag [5] เพื่อเก็บชิ้นเนื้อ', false);
-            return;
-          }
-          if (!areTargetStructuresCut()) {
-            gameState.complicationCount++;
-            recordDebriefNote('เริ่มเลาะถุงน้ำดีออกจากเตียงตับก่อนตัด Cystic Duct และ Cystic Artery');
-            audioManager.playWarningAlert();
-            showAlert('ควรตัด Cystic Duct และ Cystic Artery ให้เรียบร้อยก่อนเลาะออกจากตับ! (-25 คะแนน)', true);
-            addScore(-25);
-            return;
-          }
-
-          spawnCauterySpark(hit.point);
-          gameState.detachmentProgress = Math.min(1, gameState.detachmentProgress + 0.25);
-          audioManager.playDetachment();
-          if (isDetachedComplete()) {
-            specimenBagGroup.visible = true;
-            showAlert('เลาะถุงน้ำดีออกจากตับสำเร็จ 100%! กด [5] Specimen Bag เพื่อเก็บชิ้นเนื้อ (+10 คะแนน)', false);
-          } else {
-            showAlert(`กำลังเลาะถุงน้ำดีออกจากตับ (${Math.round(gameState.detachmentProgress * 100)}%) (+10 คะแนน)`, false);
-          }
-          addScore(10);
+          detachGallbladderStep(hit.point);
         }
         return;
       }
@@ -1810,15 +1973,16 @@
           gameState.complicationCount++;
           recordDebriefNote('พยายามนำถุงน้ำดีใส่ Specimen Bag ก่อนเลาะออกจากตับครบ 100%');
           audioManager.playWarningAlert();
-          showAlert('ต้องเลาะถุงน้ำดีออกจากตับให้เสร็จก่อนจึงจะนำใส่ Specimen Bag ได้ (-25 คะแนน)', true);
-          addScore(-25);
+          showAlert('ต้องเลาะถุงน้ำดีออกจากตับให้เสร็จก่อนจึงจะนำใส่ Specimen Bag ได้ (-10 คะแนน)', true);
+          addScore(-10);
           return;
         }
 
-        gameState.baggingProgress = Math.min(1, gameState.baggingProgress + 0.35);
+        gameState.baggingProgress = Math.min(1, gameState.baggingProgress + 0.50);
         audioManager.playSpecimenBag();
         if (isBaggedComplete()) {
           gallbladderGroup.visible = false;
+          hideCursorTooltip();
           showAlert('นำถุงน้ำดีใส่ Specimen Bag สำเร็จ! (+20 คะแนน)', false);
           gameState.currentScore += 20;
           finalizeProcedureIfBagged();
@@ -1829,15 +1993,15 @@
         return;
       }
 
-      const matchedStruct = allBiliaryStructures.find((s) => s.mesh === hitObj);
+      const matchedStruct = findStructureByObject(hitObj);
       if (!matchedStruct) return;
 
       if (!isExposureComplete()) {
         gameState.complicationCount++;
         recordDebriefNote('พยายามหนีบหรือตัดก่อนเปิดมุมมอง Calot\'s Triangle ให้ชัดเจน');
         audioManager.playWarningAlert();
-        showAlert('ยังไม่ได้ดึงรั้งถุงน้ำดีเพื่อเปิดมุมมอง Calot\'s Triangle ให้ชัดเจน! (-25 คะแนน)', true);
-        addScore(-25);
+        showAlert('ยังไม่ได้ดึงรั้งถุงน้ำดีเพื่อเปิดมุมมอง Calot\'s Triangle ให้ชัดเจน! (-10 คะแนน)', true);
+        addScore(-10);
         return;
       }
 
@@ -1857,15 +2021,25 @@
           addScore(-20);
         } else {
           audioManager.playClipApplied();
-          showAlert(`หนีบ ${matchedStruct.structureName} สำเร็จ (${matchedStruct.currentClips}/${matchedStruct.requiredClips}) (+10 คะแนน)`, false);
           addScore(10);
+          const allClipsDone = cysticDuct.currentClips >= cysticDuct.requiredClips &&
+                               cysticArtery.currentClips >= cysticArtery.requiredClips;
+          if (allClipsDone) {
+            autoAdvanceToolIfReady(`หนีบคลิปครบทั้งสองตำแหน่งแล้ว! สลับเป็น Scissors [3] เพื่อตัด`);
+          } else {
+            showAlert(`หนีบ ${matchedStruct.structureName} สำเร็จ (${matchedStruct.currentClips}/${matchedStruct.requiredClips}) (+10 คะแนน)`, false);
+          }
         }
       } else if (gameState.activeTool === 'Scissors') {
         const res = matchedStruct.tryCut();
         if (res.ok) {
           audioManager.playSafeCut();
-          showAlert(`${res.message} (+25 คะแนน)`, false);
           addScore(25);
+          if (areTargetStructuresCut()) {
+            autoAdvanceToolIfReady(`${res.message} (+25 คะแนน) — สลับเป็น Hook Cautery [4] เพื่อเลาะถุงน้ำดี`);
+          } else {
+            showAlert(`${res.message} (+25 คะแนน)`, false);
+          }
         } else if (res.isCritical) {
           gameState.complicationCount++;
           recordDebriefNote(res.message);
@@ -1893,7 +2067,10 @@
       lastPointerX = e.clientX;
       lastPointerY = e.clientY;
 
-      if (gameState.isPaused) return;
+      if (gameState.isPaused || gameState.procedureState !== 'InProgress') {
+        hideCursorTooltip();
+        return;
+      }
 
       if (camDragMode === 'orbit') {
         cameraRig.targetYaw -= dx * 0.008;
@@ -1919,42 +2096,35 @@
 
       if (isDraggingGb && gameState.activeTool === 'Grasper' && gameState.procedureState === 'InProgress') {
         const cfg = getActiveCase();
-        if (cfg && cfg.hasDenseAdhesions && !isAdhesionCleared()) {
-          gameState.complicationCount++;
-          recordDebriefNote('พยายามดึงรั้งถุงน้ำดีขณะที่ยังมีพังผืดหนาปกคลุม');
-          audioManager.playWarningAlert();
-          showAlert('พังผืดยังหนาอยู่ ควรใช้ Hook Cautery [4] เลาะพังผืดออกก่อนดึงรั้ง (-25 คะแนน)', true);
-          addScore(-25);
-          isDraggingGb = false;
-          return;
-        }
-
         const mult = cfg ? cfg.pullResistanceMultiplier : 1.0;
-        const deltaPull = Math.max(0, (dx + dy) * 0.0032 * mult);
-        if (deltaPull > 0) {
-          gameState.exposureProgress = THREE.MathUtils.clamp(gameState.exposureProgress + deltaPull * 1.35, 0, 1);
-          const overlayScale = Math.max(0.15, 1 - gameState.exposureProgress * 0.85);
-          calotsOverlayMesh.scale.set(overlayScale, overlayScale, overlayScale);
-          if (gameState.exposureProgress >= 0.99) {
-            calotsOverlayMesh.visible = false;
-          }
-          refreshHud();
-        }
+        const deltaPull = Math.hypot(dx, dy) * 0.0075 * mult;
+        applyExposureDelta(deltaPull);
       }
 
       raycaster.setFromCamera(pointerNDC, camera);
       const hits = raycaster.intersectObjects(raycastTargets, false);
-      if (hits.length > 0) {
-        const struct = allBiliaryStructures.find((s) => s.mesh === hits[0].object) || null;
-        setHoveredStructure(struct);
-      } else {
-        setHoveredStructure(null);
+      const hitObj = hits.length > 0 ? hits[0].object : null;
+
+      if (isHookDragging && gameState.activeTool === 'HookCautery' && hits.length > 0) {
+        const nowMs = performance.now();
+        if (nowMs - lastHookStepTime >= 160) {
+          lastHookStepTime = nowMs;
+          if (hitObj === denseAdhesionMesh) {
+            dissectAdhesionStep(hits[0].point);
+          } else if (hitObj === gallbladderBodyMesh) {
+            detachGallbladderStep(hits[0].point);
+          }
+        }
       }
+
+      setHoveredStructure(findStructureByObject(hitObj));
+      updateCursorTooltip(e.clientX, e.clientY, hitObj);
     });
 
     window.addEventListener('pointerup', () => {
       camDragMode = null;
       isDraggingGb = false;
+      isHookDragging = false;
     });
 
     window.addEventListener('wheel', (e) => {
@@ -2002,16 +2172,25 @@
     // =========================================================================
     // 8. UI WIRING (TOOLBAR, BRIEFING, RECORDS, PAUSE, RESULT & HUD)
     // =========================================================================
+    function updateToolbarClasses() {
+      const recTool = getRecommendedTool();
+      document.querySelectorAll('.tool-btn').forEach((btn) => {
+        const active = btn.dataset.tool === gameState.activeTool;
+        const recommended = !active && btn.dataset.tool === recTool;
+        if (active) {
+          btn.className = 'tool-btn px-2.5 sm:px-3.5 py-2 rounded-xl text-xs font-bold border transition cursor-pointer flex items-center gap-1.5 bg-sky-600 text-white border-sky-300 shadow-md scale-105';
+        } else if (recommended) {
+          btn.className = 'tool-btn px-2.5 sm:px-3.5 py-2 rounded-xl text-xs font-bold border transition cursor-pointer flex items-center gap-1.5 bg-emerald-700/80 hover:bg-emerald-600 text-white border-emerald-300 ring-2 ring-emerald-400/70 animate-pulse';
+        } else {
+          btn.className = 'tool-btn px-2.5 sm:px-3.5 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer flex items-center gap-1.5 bg-slate-800/85 hover:bg-slate-700 text-slate-200 border-slate-600/50';
+        }
+      });
+    }
+
     function selectTool(toolName) {
       gameState.activeTool = toolName;
       triggerToolAnimation(toolName);
-
-      document.querySelectorAll('.tool-btn').forEach((btn) => {
-        const active = btn.dataset.tool === toolName;
-        btn.className = active
-          ? 'tool-btn px-2.5 sm:px-3.5 py-2 rounded-xl text-xs font-bold border transition cursor-pointer flex items-center gap-1.5 bg-sky-600 text-white border-sky-300 shadow-md scale-105'
-          : 'tool-btn px-2.5 sm:px-3.5 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer flex items-center gap-1.5 bg-slate-800/85 hover:bg-slate-700 text-slate-200 border-slate-600/50';
-      });
+      updateToolbarClasses();
       refreshHud();
     }
 
@@ -2038,6 +2217,7 @@
     function togglePauseMenu(pause) {
       if (pause && gameState.procedureState !== 'InProgress') return;
       gameState.isPaused = pause;
+      if (pause) hideCursorTooltip();
       gameState.isTimerRunning = !pause && gameState.procedureState === 'InProgress';
       document.getElementById('pause-case-label').textContent = `เคสปัจจุบัน: ${getActiveCase().caseTitle}`;
       document.getElementById('pause-modal').classList.toggle('hidden', !pause);
@@ -2116,6 +2296,7 @@
 
     function openBriefingModal(selectIdx = gameState.currentCaseIndex) {
       gameState.isTimerRunning = false;
+      hideCursorTooltip();
       previewCase(selectIdx);
       document.getElementById('result-modal').classList.add('hidden');
       document.getElementById('briefing-modal').classList.remove('hidden');
@@ -2172,24 +2353,31 @@
         return 'หัตถการสิ้นสุดแล้ว — ตรวจสอบเกรดและคำแนะนำบนหน้าต่างสรุปผล';
       }
       if (!isAdhesionCleared()) {
-        return 'คำแนะนำ: กด [4] Hook Cautery คลิกเลาะพังผืดก่อนดึงรั้ง (คลิกขวา/Scroll หมุน-ซูมกล้อง)';
+        const pct = Math.round(gameState.adhesionClearProgress * 100);
+        return `[ขั้นที่ 1/5 • เลาะพังผืด ${pct}%] กด [4] Hook Cautery คลิกหรือลากบนพังผืดสีเหลืองรอบถุงน้ำดี`;
       }
       if (!isExposureComplete()) {
-        return 'คำแนะนำ: กด [1] Grasper แล้วลากเมาส์บนถุงน้ำดีเพื่อเปิดมุมมอง Calot\'s Triangle ให้ถึง 80%';
+        const pct = Math.round(gameState.exposureProgress * 100);
+        return `[ขั้นที่ 1/5 • เปิดมุมมอง ${pct}%/80%] กด [1] Grasper คลิกและลากบนถุงน้ำดีสีเขียวเพื่อเปิดมุมมอง Calot's Triangle`;
       }
+      const totalClips = cysticDuct.currentClips + cysticArtery.currentClips;
+      const totalReq = cysticDuct.requiredClips + cysticArtery.requiredClips;
       const clipsReady = cysticDuct.currentClips >= cysticDuct.requiredClips &&
                          cysticArtery.currentClips >= cysticArtery.requiredClips;
       if (!clipsReady) {
-        return 'คำแนะนำ: กด [2] Clip Applier หนีบ Cystic Duct และ Cystic Artery ให้ครบอย่างละ 2 ตัว';
+        return `[ขั้นที่ 2/5 • หนีบคลิป ${totalClips}/${totalReq}] กด [2] Clip Applier คลิกหนีบ Cystic Duct (${cysticDuct.currentClips}/2) และ Cystic Artery (${cysticArtery.currentClips}/2)`;
       }
       if (!areTargetStructuresCut()) {
-        return 'คำแนะนำ: กด [3] Scissors ตัดเฉพาะ Cystic Duct และ Cystic Artery ที่หนีบคลิปครบแล้ว';
+        const cutCount = (cysticDuct.isCut ? 1 : 0) + (cysticArtery.isCut ? 1 : 0);
+        return `[ขั้นที่ 3/5 • ตัดท่อ/หลอดเลือด ${cutCount}/2] กด [3] Scissors คลิกตัดเฉพาะท่อเขียวและเส้นเลือดแดงที่หนีบคลิปครบแล้ว`;
       }
       if (!isDetachedComplete()) {
-        return 'คำแนะนำ: กด [4] Hook Cautery คลิกบนถุงน้ำดีเพื่อเลาะออกจากเตียงตับให้ครบ 100%';
+        const pct = Math.round(gameState.detachmentProgress * 100);
+        return `[ขั้นที่ 4/5 • เลาะเตียงตับ ${pct}%] กด [4] Hook Cautery คลิกหรือลากบนถุงน้ำดีเพื่อเลาะออกจากตับให้ครบ 100%`;
       }
       if (!isBaggedComplete()) {
-        return 'คำแนะนำ: กด [5] Specimen Bag เพื่อนำถุงน้ำดีใส่ถุงเก็บชิ้นเนื้อปิดหัตถการ';
+        const pct = Math.round(gameState.baggingProgress * 100);
+        return `[ขั้นที่ 5/5 • เก็บชิ้นเนื้อ ${pct}%] กด [5] Specimen Bag คลิกบนถุงน้ำดีเพื่อเก็บใส่ถุงปิดหัตถการ`;
       }
       return 'คำแนะนำ: เสร็จสิ้นทุกขั้นตอนแล้ว';
     }
@@ -2201,6 +2389,7 @@
       document.getElementById('hud-timer').textContent = `เวลา: ${formatTime(gameState.elapsedTime)}`;
       document.getElementById('hud-status').textContent = `สถานะ: ${getThaiStateText(gameState.procedureState)}`;
       document.getElementById('action-hint-bar').textContent = buildActionHint();
+      updateToolbarClasses();
 
       const expPct = Math.round(gameState.exposureProgress * 100);
       document.getElementById('label-exposure').textContent = isExposureComplete()
@@ -2279,9 +2468,34 @@
           cysticArtery.mesh.scale.set(pulse, 1, pulse);
         }
 
+        const pulseWave = 0.14 + 0.12 * Math.sin(simClock * 5.0);
+        const inProgress = gameState.procedureState === 'InProgress';
+        const needAdhesion = inProgress && !isAdhesionCleared();
+        const needExposure = inProgress && isAdhesionCleared() && !isExposureComplete();
+        const needClips = inProgress && isExposureComplete() && !(cysticDuct.currentClips >= cysticDuct.requiredClips && cysticArtery.currentClips >= cysticArtery.requiredClips);
+        const needCut = inProgress && isExposureComplete() && !needClips && !areTargetStructuresCut();
+        const needGbAction = inProgress && (needExposure || (areTargetStructuresCut() && !isBaggedComplete()));
+
+        if (denseAdhesionMesh.visible) {
+          denseAdhesionMesh.material.emissive.set(needAdhesion ? '#f59e0b' : '#000000');
+          denseAdhesionMesh.material.emissiveIntensity = needAdhesion ? pulseWave : 0;
+        }
+        if (gallbladderGroup.visible) {
+          gallbladderBodyMesh.material.emissive.set(needGbAction ? '#34d399' : '#000000');
+          gallbladderBodyMesh.material.emissiveIntensity = needGbAction ? pulseWave * 0.85 : 0;
+        }
+
         allBiliaryStructures.forEach((s) => {
-          if (s.isHighlighted && s.mesh.visible && !s.isDamaged) {
+          if (!s.mesh.visible || s.isDamaged) return;
+          if (s.isHighlighted) {
+            s.mat.emissive.copy(s.highlightEmissive);
             s.mat.emissiveIntensity = 0.28 + 0.14 * Math.sin(simClock * 7.5);
+          } else if (s.role === 'Target' && ((needClips && s.canBeClipped()) || (needCut && !s.isCut))) {
+            s.mat.emissive.set('#fde047');
+            s.mat.emissiveIntensity = pulseWave;
+          } else {
+            s.mat.emissive.set('#000000');
+            s.mat.emissiveIntensity = 0;
           }
         });
 
