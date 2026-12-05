@@ -98,6 +98,14 @@
         เป้าหมาย: -
       </div>
       <button
+        id="btn-toggle-demo"
+        type="button"
+        title="เปิด/หยุดการสาธิตอัตโนมัติ"
+        class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer bg-emerald-700/85 hover:bg-emerald-600 border-emerald-400/40 text-white"
+      >
+        ▶ ดูสาธิต
+      </button>
+      <button
         id="btn-toggle-view"
         type="button"
         title="สลับมุมมองระหว่างตำรากับกล้องส่อง Laparoscope"
@@ -150,6 +158,17 @@
   <div id="alert-banner" class="fixed top-20 left-1/2 -translate-x-1/2 z-30 w-[92%] max-w-2xl pointer-events-none hidden">
     <div id="alert-banner-box" class="rounded-xl px-4 py-2.5 text-center text-xs sm:text-sm font-semibold shadow-2xl border backdrop-blur-md transition-all">
       <span id="alert-banner-text"></span>
+    </div>
+  </div>
+
+  <!-- Auto-Demo Control Banner -->
+  <div id="demo-banner" class="fixed top-16 sm:top-20 left-1/2 -translate-x-1/2 z-30 w-[92%] max-w-xl hidden">
+    <div class="glass-panel rounded-xl px-4 py-2.5 border border-emerald-400/50 bg-emerald-950/85 flex flex-wrap items-center justify-between gap-2 shadow-2xl">
+      <div id="demo-banner-text" class="text-xs sm:text-sm font-semibold text-emerald-100">▶ กำลังสาธิตอัตโนมัติ...</div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btn-demo-replay" type="button" class="hidden px-2.5 py-1 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white cursor-pointer">ดูซ้ำ</button>
+        <button id="btn-demo-practice" type="button" class="px-3 py-1 rounded-lg text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 cursor-pointer">เริ่มฝึกทำเอง</button>
+      </div>
     </div>
   </div>
 
@@ -349,7 +368,14 @@
             </div>
           </div>
 
-          <div class="pt-2 flex justify-end">
+          <div class="pt-2 flex flex-wrap items-center justify-end gap-2.5">
+            <button
+              id="btn-briefing-demo"
+              type="button"
+              class="w-full sm:w-auto px-5 py-2.5 rounded-xl text-sm font-semibold bg-sky-700 hover:bg-sky-600 text-white border border-sky-400/40 transition cursor-pointer"
+            >
+              ▶ ดูสาธิตอัตโนมัติ
+            </button>
             <button
               id="btn-start-procedure"
               type="button"
@@ -537,6 +563,32 @@
     </div>
   </div>
 
+  <!-- CVS Surgical Time-Out Quiz Modal -->
+  <div id="cvs-quiz-modal" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4 hidden">
+    <div class="glass-panel rounded-2xl w-full max-w-xl p-5 sm:p-6 border border-amber-400/45 space-y-4">
+      <div class="flex items-center justify-between gap-2 border-b border-slate-700/70 pb-3">
+        <div>
+          <span class="text-[11px] uppercase tracking-wider font-bold text-amber-300">Safety Checkpoint</span>
+          <h3 class="text-base sm:text-lg font-bold text-white mt-0.5">CVS Surgical Time-Out — ยืนยันความปลอดภัยก่อนตัด</h3>
+        </div>
+        <span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-400/35 shrink-0">+10 โบนัส</span>
+      </div>
+      <p id="cvs-quiz-question" class="text-sm font-semibold text-slate-100 leading-relaxed">-</p>
+      <div id="cvs-quiz-options" class="space-y-2"></div>
+      <div id="cvs-quiz-feedback" class="hidden rounded-xl p-3 text-xs sm:text-sm leading-relaxed border"></div>
+      <div class="flex justify-end pt-1">
+        <button
+          id="btn-cvs-quiz-proceed"
+          type="button"
+          disabled
+          class="px-5 py-2.5 rounded-xl text-sm font-bold bg-slate-700 text-slate-400 cursor-not-allowed transition"
+        >
+          ดำเนินการตัดต่อด้วย Scissors [3]
+        </button>
+      </div>
+    </div>
+  </div>
+
   <script>
     // =========================================================================
     // 1. PATIENT CASE CONFIGURATIONS
@@ -558,7 +610,18 @@
         commonBileDuctPos: new THREE.Vector3(0.30, -0.02, 0.05),
         startingScore: 100,
         requiredClipsPerTarget: 2,
-        targetTimeSeconds: 120
+        targetTimeSeconds: 120,
+        cvsQuiz: {
+          question: 'ก่อนใช้กรรไกรตัด ต้องยืนยันโครงสร้างใดว่าเป็นท่อน้ำดีหลักที่ห้ามหนีบหรือตัดเด็ดขาด?',
+          options: [
+            'Cystic Duct (ท่อถุงน้ำดีสีเขียว)',
+            'Cystic Artery (หลอดเลือดสีแดง)',
+            'Common Bile Duct (CBD — ท่อน้ำดีหลักสีส้มแนวตั้ง)',
+            'Duodenum (ลำไส้เล็กส่วนต้น)'
+          ],
+          correctIndex: 2,
+          explanation: 'ถูกต้อง! Common Bile Duct (CBD) คือท่อน้ำดีหลักแนวตั้ง (สีส้ม) ที่เชื่อมต่อจากตับลงสู่ลำไส้เล็ก ห้ามหนีบหรือตัดเด็ดขาดเพื่อป้องกัน Bile Duct Injury'
+        }
       },
       {
         caseId: 'CASE_02_ADHESION',
@@ -576,7 +639,18 @@
         commonBileDuctPos: new THREE.Vector3(0.31, -0.02, 0.05),
         startingScore: 110,
         requiredClipsPerTarget: 2,
-        targetTimeSeconds: 150
+        targetTimeSeconds: 150,
+        cvsQuiz: {
+          question: 'ตามหลัก Critical View of Safety ของ Strasberg ต้องเห็นกี่โครงสร้างที่เข้าสู่ถุงน้ำดีก่อนทำการตัด?',
+          options: [
+            '1 โครงสร้าง (เฉพาะ Cystic Duct)',
+            '2 โครงสร้างเท่านั้น (Cystic Duct และ Cystic Artery)',
+            '3 โครงสร้าง (รวม Common Bile Duct)',
+            '4 โครงสร้าง (รวม Portal Vein และ Hepatic Artery)'
+          ],
+          correctIndex: 1,
+          explanation: "ถูกต้อง! หลัก CVS กำหนดให้เคลียร์ Calot's Triangle จนมั่นใจว่ามีเพียง 2 โครงสร้างเท่านั้นที่เข้าสู่ถุงน้ำดี คือ Cystic Duct และ Cystic Artery"
+        }
       },
       {
         caseId: 'CASE_03_VARIATION',
@@ -594,7 +668,18 @@
         commonBileDuctPos: new THREE.Vector3(0.22, -0.02, 0.06),
         startingScore: 120,
         requiredClipsPerTarget: 2,
-        targetTimeSeconds: 150
+        targetTimeSeconds: 150,
+        cvsQuiz: {
+          question: 'ในเคสที่ Cystic Duct สั้นและอยู่ใกล้แนว Common Bile Duct ควรปฏิบัติอย่างไรก่อนตัด?',
+          options: [
+            'ตัดทันทีโดยไม่ต้องตรวจสอบมุมอื่น',
+            'หมุนกล้องตรวจสอบรอบด้านและวางคลิปให้ชิดฝั่งถุงน้ำดีห่างจาก CBD',
+            'หนีบคลิป 1 ตัวบน Common Bile Duct ด้วย',
+            'ใช้ Hook Cautery จี้ตัดแทนกรรไกร'
+          ],
+          correctIndex: 1,
+          explanation: 'ถูกต้อง! การหมุนกล้องตรวจสอบทุกมุมและแยก Cystic Duct ออกจาก CBD อย่างชัดเจนช่วยป้องกันความผิดพลาดในเคสกายวิภาคแปรผัน'
+        }
       }
     ];
 
@@ -1491,6 +1576,35 @@
     bagHead.visible = false;
     toolRigGroup.add(bagHead);
 
+    // Bimanual Left-Hand Retracting Grasper
+    const leftGrasperGroup = new THREE.Group();
+    leftGrasperGroup.visible = false;
+    scene.add(leftGrasperGroup);
+
+    const leftShaftMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.026, 2.2, 16), insulatedMat);
+    leftShaftMesh.position.set(0, 1.18, 0);
+    leftGrasperGroup.add(leftShaftMesh);
+
+    const leftCollarMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.024, 0.12, 16), metalDarkMat);
+    leftCollarMesh.position.set(0, 0.08, 0);
+    leftGrasperGroup.add(leftCollarMesh);
+
+    const leftAccentRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.030, 0.006, 10, 24),
+      new THREE.MeshStandardMaterial({ color: '#10b981', emissive: '#059669', emissiveIntensity: 0.55 })
+    );
+    leftAccentRing.rotation.x = Math.PI / 2;
+    leftAccentRing.position.set(0, 0.13, 0);
+    leftGrasperGroup.add(leftAccentRing);
+
+    const leftJawA = new THREE.Mesh(jawGeo, metalBrightMat);
+    leftJawA.position.set(0.012, -0.075, 0);
+    leftJawA.rotation.z = 0.06;
+    const leftJawB = new THREE.Mesh(jawGeo, metalBrightMat);
+    leftJawB.position.set(-0.012, -0.075, 0);
+    leftJawB.rotation.z = -0.06;
+    leftGrasperGroup.add(leftJawA, leftJawB);
+
     const toolAccentColors = {
       Grasper: '#38bdf8',
       ClipApplier: '#facc15',
@@ -1648,8 +1762,19 @@
       learningMode: true,
       viewMode: 'textbook',
       cbdSafetyShieldUsed: false,
+      cvsQuizPassed: false,
+      cvsQuizFirstTry: true,
       debriefNotes: [],
       hasSavedResult: false
+    };
+
+    const demoState = {
+      active: false,
+      completed: false,
+      phase: 0,
+      phaseTime: 0,
+      subStep: 0,
+      targetWorldPos: new THREE.Vector3(-0.6, -0.1, 0.2)
     };
 
     function getActiveCase() {
@@ -1931,6 +2056,8 @@
       gameState.detachmentProgress = 0;
       gameState.baggingProgress = 0;
       gameState.cbdSafetyShieldUsed = false;
+      gameState.cvsQuizPassed = false;
+      gameState.cvsQuizFirstTry = true;
       gameState.startingScore = cfg.startingScore;
       gameState.currentScore = cfg.startingScore;
       gameState.targetTimeSeconds = cfg.targetTimeSeconds;
@@ -1945,6 +2072,7 @@
 
       document.getElementById('result-modal').classList.add('hidden');
       document.getElementById('pause-modal').classList.add('hidden');
+      document.getElementById('cvs-quiz-modal').classList.add('hidden');
 
       selectTool(cfg.hasDenseAdhesions ? 'HookCautery' : 'Grasper');
       refreshHud();
@@ -1982,6 +2110,10 @@
     }
 
     function autoAdvanceToolIfReady(toastMessage) {
+      if (demoState.active) {
+        refreshHud();
+        return;
+      }
       if (gameState.learningMode) {
         const nextTool = getRecommendedTool();
         if (nextTool && gameState.activeTool !== nextTool) {
@@ -2184,7 +2316,7 @@
         return;
       }
 
-      if (e.button !== 0) return;
+      if (e.button !== 0 || demoState.active) return;
 
       raycaster.setFromCamera(pointerNDC, camera);
       const hits = raycaster.intersectObjects(getVisibleRaycastTargets(), false);
@@ -2303,12 +2435,22 @@
           const allClipsDone = cysticDuct.currentClips >= cysticDuct.requiredClips &&
                                cysticArtery.currentClips >= cysticArtery.requiredClips;
           if (allClipsDone) {
-            autoAdvanceToolIfReady(`หนีบคลิปครบทั้งสองตำแหน่งแล้ว! สลับเป็น Scissors [3] เพื่อตัด`);
+            if (!demoState.active && !gameState.cvsQuizPassed) {
+              openCvsQuizModal();
+            } else {
+              autoAdvanceToolIfReady('หนีบคลิปครบทั้งสองตำแหน่งแล้ว! สลับเป็น Scissors [3] เพื่อตัด');
+            }
           } else {
             showAlert(`หนีบ ${matchedStruct.structureName} สำเร็จ (${matchedStruct.currentClips}/${matchedStruct.requiredClips}) (+10 คะแนน)`, false);
           }
         }
       } else if (gameState.activeTool === 'Scissors') {
+        if (!demoState.active && matchedStruct.role === 'Target' && !gameState.cvsQuizPassed &&
+            cysticDuct.currentClips >= cysticDuct.requiredClips &&
+            cysticArtery.currentClips >= cysticArtery.requiredClips) {
+          openCvsQuizModal();
+          return;
+        }
         if (matchedStruct.role === 'Danger' && gameState.learningMode && !gameState.cbdSafetyShieldUsed) {
           gameState.cbdSafetyShieldUsed = true;
           gameState.complicationCount++;
@@ -2452,7 +2594,7 @@
         return;
       }
 
-      if (gameState.isPaused || gameState.procedureState !== 'InProgress') return;
+      if (gameState.isPaused || gameState.procedureState !== 'InProgress' || demoState.active) return;
 
       if (e.key === 'r' || e.key === 'R') {
         resetCameraView(false);
@@ -2558,10 +2700,290 @@
 
     document.querySelectorAll('.tool-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        if (gameState.isPaused) return;
+        if (gameState.isPaused || demoState.active) return;
         selectTool(btn.dataset.tool);
       });
     });
+
+    function openCvsQuizModal() {
+      const cfg = getActiveCase();
+      const quiz = cfg && cfg.cvsQuiz;
+      if (!quiz) {
+        gameState.cvsQuizPassed = true;
+        autoAdvanceToolIfReady('หนีบคลิปครบทั้งสองตำแหน่งแล้ว! สลับเป็น Scissors [3] เพื่อตัด');
+        return;
+      }
+
+      gameState.isTimerRunning = false;
+      hideCursorTooltip();
+      document.getElementById('cvs-quiz-question').textContent = quiz.question;
+      const optionsEl = document.getElementById('cvs-quiz-options');
+      const feedbackEl = document.getElementById('cvs-quiz-feedback');
+      const proceedBtn = document.getElementById('btn-cvs-quiz-proceed');
+
+      feedbackEl.classList.add('hidden');
+      proceedBtn.disabled = true;
+      proceedBtn.className = 'px-5 py-2.5 rounded-xl text-sm font-bold bg-slate-700 text-slate-400 cursor-not-allowed transition';
+      optionsEl.innerHTML = '';
+
+      quiz.options.forEach((optText, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'w-full text-left px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium border bg-slate-800/85 hover:bg-slate-700 border-slate-600/60 text-slate-100 transition cursor-pointer';
+        btn.textContent = `${idx + 1}. ${optText}`;
+        btn.addEventListener('click', () => {
+          if (gameState.cvsQuizPassed) return;
+          if (idx === quiz.correctIndex) {
+            btn.className = 'w-full text-left px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold border bg-emerald-600/35 border-emerald-400 text-emerald-100 transition';
+            feedbackEl.className = 'rounded-xl p-3 text-xs sm:text-sm leading-relaxed border bg-emerald-950/60 border-emerald-400/50 text-emerald-100';
+            feedbackEl.textContent = quiz.explanation + (gameState.cvsQuizFirstTry ? ' (+10 โบนัส)' : '');
+            feedbackEl.classList.remove('hidden');
+            if (gameState.cvsQuizFirstTry) {
+              addScore(10);
+            }
+            gameState.cvsQuizPassed = true;
+            audioManager.playSpecimenBag();
+            proceedBtn.disabled = false;
+            proceedBtn.className = 'px-5 py-2.5 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg cursor-pointer transition';
+          } else {
+            gameState.cvsQuizFirstTry = false;
+            btn.className = 'w-full text-left px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium border bg-rose-900/50 border-rose-400/60 text-rose-200 transition';
+            feedbackEl.className = 'rounded-xl p-3 text-xs sm:text-sm leading-relaxed border bg-rose-950/60 border-rose-400/50 text-rose-100';
+            feedbackEl.textContent = 'ยังไม่ถูกต้อง ลองสังเกตสีและแนวท่อบนภาพ 3 มิติอีกครั้งแล้วเลือกคำตอบใหม่ครับ';
+            feedbackEl.classList.remove('hidden');
+            audioManager.playWarningAlert();
+          }
+        });
+        optionsEl.appendChild(btn);
+      });
+
+      document.getElementById('cvs-quiz-modal').classList.remove('hidden');
+    }
+
+    document.getElementById('btn-cvs-quiz-proceed').addEventListener('click', () => {
+      if (!gameState.cvsQuizPassed) return;
+      document.getElementById('cvs-quiz-modal').classList.add('hidden');
+      gameState.isTimerRunning = true;
+      autoAdvanceToolIfReady('ผ่าน CVS Time-Out แล้ว! สลับเป็น Scissors [3] เพื่อตัดท่อและหลอดเลือด');
+    });
+
+    function setDemoBannerText(text) {
+      const el = document.getElementById('demo-banner-text');
+      if (el) el.textContent = text;
+    }
+
+    function updateDemoButtonUI() {
+      const btn = document.getElementById('btn-toggle-demo');
+      if (!btn) return;
+      btn.textContent = demoState.active ? '⏹ หยุดสาธิต' : '▶ ดูสาธิต';
+      btn.className = demoState.active
+        ? 'px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer bg-rose-700/90 hover:bg-rose-600 border-rose-400/40 text-white'
+        : 'px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer bg-emerald-700/85 hover:bg-emerald-600 border-emerald-400/40 text-white';
+    }
+
+    function stopAutoDemo(switchToPractice = false) {
+      demoState.active = false;
+      demoState.completed = false;
+      document.getElementById('demo-banner').classList.add('hidden');
+      document.getElementById('btn-demo-replay').classList.add('hidden');
+      updateDemoButtonUI();
+      if (switchToPractice) {
+        loadCaseIntoScene(gameState.currentCaseIndex);
+        showAlert('เริ่มฝึกทำหัตถการด้วยตนเองได้เลยครับ!', false);
+      }
+    }
+
+    function startAutoDemo(caseIdx = previewedCaseIdx) {
+      document.getElementById('briefing-modal').classList.add('hidden');
+      document.getElementById('guide-modal').classList.add('hidden');
+      document.getElementById('cvs-quiz-modal').classList.add('hidden');
+      document.getElementById('pause-modal').classList.add('hidden');
+      document.getElementById('result-modal').classList.add('hidden');
+
+      setCameraViewMode('textbook', true);
+      setLearningMode(true);
+      loadCaseIntoScene(caseIdx);
+      gameState.isTimerRunning = false;
+      gameState.cvsQuizPassed = true;
+
+      const cfg = getActiveCase();
+      demoState.active = true;
+      demoState.completed = false;
+      demoState.phase = cfg && cfg.hasDenseAdhesions ? 0 : 1;
+      demoState.phaseTime = 0;
+      demoState.subStep = 0;
+      selectTool(demoState.phase === 0 ? 'HookCautery' : 'Grasper');
+
+      document.getElementById('demo-banner').classList.remove('hidden');
+      document.getElementById('btn-demo-replay').classList.add('hidden');
+      setDemoBannerText(demoState.phase === 0
+        ? '▶ สาธิตขั้นที่ 1/5: ใช้ Hook Cautery เลาะพังผืดหนา...'
+        : "▶ สาธิตขั้นที่ 1/5: ใช้ Grasper ดึงรั้งเปิดมุมมอง Calot's Triangle...");
+      updateDemoButtonUI();
+    }
+
+    const demoTmpVec = new THREE.Vector3();
+    function setDemoTarget(obj, ox = 0, oy = 0, oz = 0.06) {
+      obj.getWorldPosition(demoTmpVec);
+      demoState.targetWorldPos.set(demoTmpVec.x + ox, demoTmpVec.y + oy, demoTmpVec.z + oz);
+    }
+
+    function updateAutoDemo(dt) {
+      if (!demoState.active || demoState.completed || gameState.isPaused) return;
+      demoState.phaseTime += dt;
+      const t = demoState.phaseTime;
+
+      if (demoState.phase === 0) {
+        setDemoTarget(denseAdhesionMesh, Math.sin(t * 5) * 0.14, Math.cos(t * 4) * 0.10, 0.12);
+        if ((demoState.subStep === 0 && t >= 0.7) || (demoState.subStep === 1 && t >= 1.4) || (demoState.subStep === 2 && t >= 2.1)) {
+          demoState.subStep++;
+          triggerToolAnimation('HookCautery');
+          dissectAdhesionStep(demoState.targetWorldPos);
+        }
+        if (t >= 2.5) {
+          demoState.phase = 1;
+          demoState.phaseTime = 0;
+          demoState.subStep = 0;
+          selectTool('Grasper');
+          setDemoBannerText("▶ สาธิตขั้นที่ 1/5: ใช้ Grasper ดึงรั้งเปิดมุมมอง Calot's Triangle...");
+        }
+        return;
+      }
+
+      if (demoState.phase === 1) {
+        setDemoTarget(gallbladderBodyMesh, -0.05, 0.0, 0.14);
+        const targetExp = Math.min(1, t / 2.4);
+        if (targetExp > gameState.exposureProgress) {
+          applyExposureDelta(targetExp - gameState.exposureProgress);
+        }
+        if (t >= 2.7) {
+          demoState.phase = 2;
+          demoState.phaseTime = 0;
+          demoState.subStep = 0;
+          selectTool('ClipApplier');
+          setDemoBannerText('▶ สาธิตขั้นที่ 2/5: มือซ้ายคีบถุงน้ำดีไว้ มือขวาหนีบคลิป Cystic Duct & Artery...');
+        }
+        return;
+      }
+
+      if (demoState.phase === 2) {
+        if (demoState.subStep < 2) {
+          setDemoTarget(cysticDuct.mesh, demoState.subStep === 0 ? -0.12 : 0.12, 0, 0.06);
+        } else {
+          setDemoTarget(cysticArtery.mesh, demoState.subStep === 2 ? -0.12 : 0.12, 0, 0.06);
+        }
+
+        if (demoState.subStep === 0 && t >= 0.7) {
+          demoState.subStep = 1;
+          triggerToolAnimation('ClipApplier');
+          cysticDuct.applyClip(demoState.targetWorldPos);
+          audioManager.playClipApplied();
+          addScore(10);
+        } else if (demoState.subStep === 1 && t >= 1.5) {
+          demoState.subStep = 2;
+          triggerToolAnimation('ClipApplier');
+          cysticDuct.applyClip(demoState.targetWorldPos);
+          audioManager.playClipApplied();
+          addScore(10);
+        } else if (demoState.subStep === 2 && t >= 2.4) {
+          demoState.subStep = 3;
+          triggerToolAnimation('ClipApplier');
+          cysticArtery.applyClip(demoState.targetWorldPos);
+          audioManager.playClipApplied();
+          addScore(10);
+        } else if (demoState.subStep === 3 && t >= 3.2) {
+          demoState.subStep = 4;
+          triggerToolAnimation('ClipApplier');
+          cysticArtery.applyClip(demoState.targetWorldPos);
+          audioManager.playClipApplied();
+          addScore(10);
+        }
+
+        if (t >= 3.7) {
+          demoState.phase = 3;
+          demoState.phaseTime = 0;
+          demoState.subStep = 0;
+          selectTool('Scissors');
+          setDemoBannerText('▶ สาธิตขั้นที่ 3/5: ตัด Cystic Duct และ Cystic Artery (เลี่ยง Common Bile Duct)...');
+        }
+        return;
+      }
+
+      if (demoState.phase === 3) {
+        setDemoTarget(demoState.subStep === 0 ? cysticDuct.mesh : cysticArtery.mesh, 0, 0, 0.06);
+        if (demoState.subStep === 0 && t >= 0.9) {
+          demoState.subStep = 1;
+          triggerToolAnimation('Scissors');
+          cysticDuct.tryCut();
+          audioManager.playSafeCut();
+          addScore(25);
+        } else if (demoState.subStep === 1 && t >= 1.8) {
+          demoState.subStep = 2;
+          triggerToolAnimation('Scissors');
+          cysticArtery.tryCut();
+          audioManager.playSafeCut();
+          addScore(25);
+        }
+        if (t >= 2.4) {
+          demoState.phase = 4;
+          demoState.phaseTime = 0;
+          demoState.subStep = 0;
+          selectTool('HookCautery');
+          setDemoBannerText('▶ สาธิตขั้นที่ 4/5: ใช้ Hook Cautery เลาะถุงน้ำดีออกจากเตียงตับ...');
+        }
+        return;
+      }
+
+      if (demoState.phase === 4) {
+        setDemoTarget(gallbladderBodyMesh, Math.sin(t * 5) * 0.14, Math.cos(t * 4) * 0.08, 0.14);
+        if ((demoState.subStep === 0 && t >= 0.7) || (demoState.subStep === 1 && t >= 1.5) || (demoState.subStep === 2 && t >= 2.2)) {
+          demoState.subStep++;
+          triggerToolAnimation('HookCautery');
+          detachGallbladderStep(demoState.targetWorldPos);
+        }
+        if (t >= 2.7) {
+          demoState.phase = 5;
+          demoState.phaseTime = 0;
+          demoState.subStep = 0;
+          selectTool('SpecimenBag');
+          setDemoBannerText('▶ สาธิตขั้นที่ 5/5: เก็บถุงน้ำดีใส่ Specimen Bag...');
+        }
+        return;
+      }
+
+      if (demoState.phase === 5) {
+        setDemoTarget(gallbladderBodyMesh, 0, 0, 0.12);
+        if (demoState.subStep === 0 && t >= 0.8) {
+          demoState.subStep = 1;
+          triggerToolAnimation('SpecimenBag');
+          gameState.baggingProgress = 0.5;
+          audioManager.playSpecimenBag();
+          refreshHud();
+        } else if (demoState.subStep === 1 && t >= 1.6) {
+          demoState.subStep = 2;
+          triggerToolAnimation('SpecimenBag');
+          gameState.baggingProgress = 1.0;
+          gallbladderGroup.visible = false;
+          audioManager.playSpecimenBag();
+          gameState.currentScore += 20;
+          refreshHud();
+          demoState.completed = true;
+          document.getElementById('btn-demo-replay').classList.remove('hidden');
+          setDemoBannerText('✓ สาธิตครบ 5 ขั้นตอนเรียบร้อยแล้ว! กด "เริ่มฝึกทำเอง" เพื่อลงมือผ่าตัดจริง');
+        }
+      }
+    }
+
+    document.getElementById('btn-toggle-demo').addEventListener('click', () => {
+      if (demoState.active) {
+        stopAutoDemo(true);
+      } else {
+        startAutoDemo(gameState.currentCaseIndex);
+      }
+    });
+    document.getElementById('btn-briefing-demo').addEventListener('click', () => startAutoDemo(previewedCaseIdx));
+    document.getElementById('btn-demo-practice').addEventListener('click', () => stopAutoDemo(true));
+    document.getElementById('btn-demo-replay').addEventListener('click', () => startAutoDemo(gameState.currentCaseIndex));
 
     const muteBtn = document.getElementById('btn-mute-audio');
     muteBtn.addEventListener('click', () => {
@@ -2657,6 +3079,7 @@
     }
 
     function openBriefingModal(selectIdx = gameState.currentCaseIndex) {
+      stopAutoDemo(false);
       gameState.isTimerRunning = false;
       hideCursorTooltip();
       previewCase(selectIdx);
@@ -2665,6 +3088,7 @@
     }
 
     document.getElementById('btn-start-procedure').addEventListener('click', () => {
+      stopAutoDemo(false);
       document.getElementById('briefing-modal').classList.add('hidden');
       loadCaseIntoScene(previewedCaseIdx);
     });
@@ -2903,6 +3327,7 @@
              !document.getElementById('pause-modal').classList.contains('hidden') ||
              !document.getElementById('result-modal').classList.contains('hidden') ||
              !document.getElementById('guide-modal').classList.contains('hidden') ||
+             !document.getElementById('cvs-quiz-modal').classList.contains('hidden') ||
              !document.getElementById('reset-confirm-modal').classList.contains('hidden');
     }
 
@@ -3053,9 +3478,13 @@
       if (!gameState.isPaused) {
         simClock += dt;
 
-        if (gameState.isTimerRunning && gameState.procedureState === 'InProgress') {
+        if (gameState.isTimerRunning && gameState.procedureState === 'InProgress' && !demoState.active) {
           gameState.elapsedTime += dt;
           document.getElementById('hud-timer').textContent = `เวลา: ${formatTime(gameState.elapsedTime)}`;
+        }
+
+        if (demoState.active) {
+          updateAutoDemo(dt);
         }
 
         // Subtle Living Tissue Motion: Respiratory Breathing & Arterial Pulse
@@ -3126,11 +3555,16 @@
         }
         gallbladderGroup.position.lerp(desiredGbPos, lerpAlpha);
 
-        raycaster.setFromCamera(pointerNDC, camera);
-        const toolHits = raycaster.intersectObjects(getVisibleRaycastTargets(), false);
-        const targetToolPos = toolHits.length > 0
-          ? toolHits[0].point.clone().add(new THREE.Vector3(0, 0.03, 0))
-          : raycaster.ray.origin.clone().addScaledVector(raycaster.ray.direction, 2.25);
+        let targetToolPos;
+        if (demoState.active) {
+          targetToolPos = demoState.targetWorldPos.clone();
+        } else {
+          raycaster.setFromCamera(pointerNDC, camera);
+          const toolHits = raycaster.intersectObjects(getVisibleRaycastTargets(), false);
+          targetToolPos = toolHits.length > 0
+            ? toolHits[0].point.clone().add(new THREE.Vector3(0, 0.03, 0))
+            : raycaster.ray.origin.clone().addScaledVector(raycaster.ray.direction, 2.25);
+        }
 
         toolRigGroup.position.lerp(targetToolPos, 1 - Math.exp(-20 * dt));
 
@@ -3146,6 +3580,28 @@
         const shaftDir = trocarAnchor.sub(toolRigGroup.position).normalize();
         const targetQuat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), shaftDir);
         toolRigGroup.quaternion.slerp(targetQuat, 1 - Math.exp(-18 * dt));
+
+        // Bimanual Left Grasper holding gallbladder during Clip/Cut/Detach
+        const showLeftGrasper = gameState.procedureState === 'InProgress' &&
+                                gallbladderGroup.visible &&
+                                gameState.exposureProgress >= 0.15 &&
+                                !isBaggedComplete() &&
+                                (gameState.activeTool !== 'Grasper' || isExposureComplete() || (demoState.active && demoState.phase >= 2));
+        leftGrasperGroup.visible = showLeftGrasper;
+        if (showLeftGrasper) {
+          const leftTipTarget = new THREE.Vector3();
+          gallbladderBodyMesh.getWorldPosition(leftTipTarget);
+          leftTipTarget.add(new THREE.Vector3(-0.26, -0.04, 0.12));
+          leftGrasperGroup.position.lerp(leftTipTarget, 1 - Math.exp(-16 * dt));
+
+          const leftAnchor = camera.position.clone()
+            .addScaledVector(camRight, -1.05)
+            .addScaledVector(camUp, -0.78)
+            .addScaledVector(camForward, 0.35);
+          const leftDir = leftAnchor.sub(leftGrasperGroup.position).normalize();
+          const leftQuat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), leftDir);
+          leftGrasperGroup.quaternion.slerp(leftQuat, 1 - Math.exp(-16 * dt));
+        }
 
         if (jawAnimTimer > 0) {
           jawAnimTimer = Math.max(0, jawAnimTimer - dt);
