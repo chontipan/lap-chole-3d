@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Laparoscopic Cholecystectomy 3D Simulator</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -22,6 +22,8 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
+      overscroll-behavior: none;
+      -webkit-touch-callout: none;
       background-color: #070d14;
       color: #e6eef8;
       font-family: 'Noto Sans Thai', 'Inter', sans-serif;
@@ -34,12 +36,14 @@
       height: 100%;
       z-index: 1;
       cursor: crosshair;
+      touch-action: none;
     }
 
     #canvas-container canvas {
       display: block;
       width: 100%;
       height: 100%;
+      touch-action: none;
     }
 
     .glass-panel {
@@ -81,7 +85,7 @@
   <div id="anatomy-labels-layer" class="fixed inset-0 z-10 pointer-events-none overflow-hidden hidden"></div>
 
   <!-- Top HUD Bar -->
-  <header id="top-hud" class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+  <header id="top-hud" style="padding-top: env(safe-area-inset-top);" class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
     <div class="glass-panel rounded-xl px-3.5 py-2 flex flex-wrap items-center gap-3 sm:gap-4 pointer-events-auto">
       <div class="flex items-center gap-2">
         <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
@@ -133,7 +137,7 @@
         id="btn-reset-cam"
         type="button"
         title="รีเซ็ตมุมกล้อง (R)"
-        class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-600/50 transition cursor-pointer"
+        class="hidden sm:inline-flex px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-600/50 transition cursor-pointer"
       >
         มุมกล้อง [R]
       </button>
@@ -155,14 +159,14 @@
   </header>
 
   <!-- Alert Banner -->
-  <div id="alert-banner" class="fixed top-20 left-1/2 -translate-x-1/2 z-30 w-[92%] max-w-2xl pointer-events-none hidden">
+  <div id="alert-banner" class="fixed top-28 sm:top-24 lg:top-20 left-1/2 -translate-x-1/2 z-30 w-[92%] max-w-2xl pointer-events-none hidden">
     <div id="alert-banner-box" class="rounded-xl px-4 py-2.5 text-center text-xs sm:text-sm font-semibold shadow-2xl border backdrop-blur-md transition-all">
       <span id="alert-banner-text"></span>
     </div>
   </div>
 
   <!-- Auto-Demo Control Banner -->
-  <div id="demo-banner" class="fixed top-16 sm:top-20 left-1/2 -translate-x-1/2 z-30 w-[92%] max-w-xl hidden">
+  <div id="demo-banner" class="fixed top-28 sm:top-24 lg:top-20 left-1/2 -translate-x-1/2 z-30 w-[92%] max-w-xl hidden">
     <div class="glass-panel rounded-xl px-4 py-2.5 border border-emerald-400/50 bg-emerald-950/85 flex flex-wrap items-center justify-between gap-2 shadow-2xl">
       <div id="demo-banner-text" class="text-xs sm:text-sm font-semibold text-emerald-100">▶ กำลังสาธิตอัตโนมัติ...</div>
       <div class="flex items-center gap-2 shrink-0">
@@ -176,7 +180,7 @@
   <div id="cursor-tooltip" class="fixed z-30 pointer-events-none hidden px-2.5 py-1.5 rounded-lg text-xs font-semibold shadow-xl border backdrop-blur-md whitespace-nowrap transition-opacity duration-75"></div>
 
   <!-- Left Side: Clinical Teaching Coach Card + 5-Step Surgical Checklist & Progress Bars -->
-  <aside class="fixed top-20 left-3 z-20 w-[min(calc(100vw-1.5rem),288px)] flex flex-col gap-2.5 pointer-events-none">
+  <aside class="fixed top-28 sm:top-24 lg:top-20 left-3 z-20 w-[min(calc(100vw-4.25rem),288px)] flex flex-col gap-2.5 pointer-events-none">
     <div id="teaching-coach-card" class="glass-panel rounded-2xl p-3 pointer-events-auto border border-emerald-400/30">
       <div class="flex items-center justify-between gap-2 mb-1.5">
         <div class="flex items-center gap-1.5 min-w-0">
@@ -267,13 +271,21 @@
     </div>
   </aside>
 
+  <!-- On-Screen Touch Camera Controls (iPad / Mobile / Desktop) -->
+  <div id="touch-cam-controls" class="fixed right-3 bottom-28 sm:bottom-24 z-20 flex flex-col gap-1.5 pointer-events-auto">
+    <button id="btn-cam-zoom-in" type="button" title="ซูมเข้า" class="w-10 h-10 rounded-xl glass-panel border border-slate-500/40 text-base font-bold text-white hover:bg-slate-700/80 active:scale-95 transition cursor-pointer flex items-center justify-center">+</button>
+    <button id="btn-cam-zoom-out" type="button" title="ซูมออก" class="w-10 h-10 rounded-xl glass-panel border border-slate-500/40 text-base font-bold text-white hover:bg-slate-700/80 active:scale-95 transition cursor-pointer flex items-center justify-center">−</button>
+    <button id="btn-touch-orbit-toggle" type="button" title="สลับโหมด 1 นิ้วหมุนมุมกล้อง" class="w-10 h-10 rounded-xl glass-panel border border-slate-500/40 text-sm font-bold text-slate-200 hover:bg-slate-700/80 active:scale-95 transition cursor-pointer flex items-center justify-center">🔄</button>
+    <button id="btn-cam-reset-mini" type="button" title="รีเซ็ตมุมกล้อง" class="w-10 h-10 rounded-xl glass-panel border border-slate-500/40 text-sm font-bold text-slate-200 hover:bg-slate-700/80 active:scale-95 transition cursor-pointer flex items-center justify-center">⟲</button>
+  </div>
+
   <!-- Bottom Action Hint & Tool Toolbar -->
-  <footer class="fixed bottom-3 left-3 right-3 z-20 flex flex-col items-center gap-2 pointer-events-none">
+  <footer style="padding-bottom: env(safe-area-inset-bottom);" class="fixed bottom-3 left-2 right-2 sm:left-3 sm:right-3 z-20 flex flex-col items-center gap-2 pointer-events-none">
     <div id="action-hint-bar" class="glass-panel rounded-xl px-3.5 py-1.5 text-center text-xs text-sky-200 max-w-3xl pointer-events-auto">
       คำแนะนำ: เลือกเคสและกดเริ่มหัตถการ
     </div>
 
-    <div id="tool-toolbar" class="glass-panel rounded-2xl p-1.5 sm:p-2 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 pointer-events-auto">
+    <div id="tool-toolbar" class="glass-panel rounded-2xl p-1.5 sm:p-2 max-w-[calc(100vw-1rem)] overflow-x-auto custom-scroll flex flex-nowrap sm:flex-wrap items-center justify-start sm:justify-center gap-1.5 sm:gap-2 pointer-events-auto">
       <button data-tool="Grasper" type="button" class="tool-btn px-2.5 sm:px-3.5 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer flex items-center gap-1.5">
         <span class="px-1.5 py-0.5 rounded bg-black/35 text-[11px]">1</span>
         <span>Grasper</span>
@@ -552,11 +564,11 @@
             <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span><span><b>Common Bile Duct:</b> ท่อสีส้ม (ห้ามตัด!)</span></div>
           </div>
           <div class="rounded-xl bg-slate-900/75 border border-slate-700/60 p-3.5 space-y-1.5">
-            <div class="font-bold text-cyan-300">4. การควบคุมกล้อง Laparoscope</div>
-            <div>• <b>หมุนกล้อง:</b> คลิกขวาค้าง หรือ Alt + คลิกซ้ายลาก</div>
-            <div>• <b>ซูมเข้า–ออก:</b> หมุน Scroll Wheel</div>
+            <div class="font-bold text-cyan-300">4. การควบคุมกล้อง (เมาส์ &amp; จอสัมผัส iPad/มือถือ)</div>
+            <div>• <b>หมุนกล้อง:</b> คลิกขวาค้าง / Alt+คลิกซ้าย หรือ <b>2 นิ้วลาก</b> / กดปุ่ม <b>🔄</b></div>
+            <div>• <b>ซูมเข้า–ออก:</b> Scroll Wheel หรือ <b>2 นิ้วถ่าง/หุบ</b> / ปุ่ม <b>+ −</b></div>
             <div>• <b>เลื่อนจุดโฟกัส:</b> คลิกกลางค้าง หรือ Shift + คลิกซ้ายลาก</div>
-            <div>• <b>รีเซ็ตมุมกล้อง:</b> กดปุ่ม R | <b>คู่มือ:</b> กด H</div>
+            <div>• <b>รีเซ็ตมุมกล้อง:</b> กดปุ่ม R หรือ <b>⟲</b> | <b>คู่มือ:</b> กด H</div>
           </div>
         </div>
       </div>
@@ -1761,6 +1773,7 @@
       baggingProgress: 0,
       learningMode: true,
       viewMode: 'textbook',
+      touchOrbitMode: false,
       cbdSafetyShieldUsed: false,
       cvsQuizPassed: false,
       cvsQuizFirstTry: true,
@@ -1984,13 +1997,20 @@
       maxPitch: 1.25
     };
 
+    function getResponsivePresetDistance(baseDist) {
+      const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+      if (aspect < 0.85) return baseDist * 1.35;
+      if (aspect < 1.05) return baseDist * 1.15;
+      return baseDist;
+    }
+
     function setCameraViewMode(mode, instant = false) {
       const preset = CAMERA_PRESETS[mode] || CAMERA_PRESETS.textbook;
       gameState.viewMode = mode === 'laparoscope' ? 'laparoscope' : 'textbook';
       cameraRig.initialPivot.copy(preset.pivot);
       cameraRig.initialYaw = preset.yaw;
       cameraRig.initialPitch = preset.pitch;
-      cameraRig.initialDistance = preset.distance;
+      cameraRig.initialDistance = getResponsivePresetDistance(preset.distance);
       resetCameraView(instant);
 
       const vignette = document.getElementById('lap-vignette');
@@ -2291,6 +2311,20 @@
       if (hoveredStructure) hoveredStructure.setHighlighted(true);
     }
 
+    const activeTouchPointers = new Map();
+    let lastPinchDist = 0;
+    let lastPinchMid = { x: 0, y: 0 };
+
+    function getTouchPinchMetrics() {
+      const pts = Array.from(activeTouchPointers.values());
+      const dx = pts[1].x - pts[0].x;
+      const dy = pts[1].y - pts[0].y;
+      return {
+        dist: Math.hypot(dx, dy),
+        mid: { x: (pts[0].x + pts[1].x) * 0.5, y: (pts[0].y + pts[1].y) * 0.5 }
+      };
+    }
+
     renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
     renderer.domElement.addEventListener('pointerleave', () => {
       hideCursorTooltip();
@@ -2304,6 +2338,28 @@
       updatePointerNDC(e.clientX, e.clientY);
       lastPointerX = e.clientX;
       lastPointerY = e.clientY;
+
+      if (e.pointerType === 'touch') {
+        activeTouchPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (activeTouchPointers.size === 2) {
+          isDraggingGb = false;
+          isHookDragging = false;
+          camDragMode = 'pinch';
+          const metrics = getTouchPinchMetrics();
+          lastPinchDist = metrics.dist;
+          lastPinchMid = metrics.mid;
+          hideCursorTooltip();
+          return;
+        }
+        if (activeTouchPointers.size > 2) {
+          return;
+        }
+        if (gameState.touchOrbitMode) {
+          camDragMode = 'orbit';
+          hideCursorTooltip();
+          return;
+        }
+      }
 
       if (e.button === 2 || (e.button === 0 && e.altKey)) {
         camDragMode = 'orbit';
@@ -2490,6 +2546,34 @@
     });
 
     window.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch' && activeTouchPointers.has(e.pointerId)) {
+        activeTouchPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (activeTouchPointers.size >= 2) {
+          if (!gameState.isPaused && gameState.procedureState === 'InProgress') {
+            const metrics = getTouchPinchMetrics();
+            if (lastPinchDist > 0) {
+              const distDelta = lastPinchDist - metrics.dist;
+              cameraRig.targetDistance = THREE.MathUtils.clamp(
+                cameraRig.targetDistance + distDelta * 0.006,
+                cameraRig.minDistance,
+                cameraRig.maxDistance
+              );
+              const mdx = metrics.mid.x - lastPinchMid.x;
+              const mdy = metrics.mid.y - lastPinchMid.y;
+              cameraRig.targetYaw -= mdx * 0.007;
+              cameraRig.targetPitch = THREE.MathUtils.clamp(
+                cameraRig.targetPitch + mdy * 0.006,
+                cameraRig.minPitch,
+                cameraRig.maxPitch
+              );
+            }
+            lastPinchDist = metrics.dist;
+            lastPinchMid = metrics.mid;
+          }
+          return;
+        }
+      }
+
       updatePointerNDC(e.clientX, e.clientY);
       const dx = e.clientX - lastPointerX;
       const dy = e.clientY - lastPointerY;
@@ -2547,14 +2631,34 @@
       }
 
       setHoveredStructure(findStructureByObject(hitObj));
-      updateCursorTooltip(e.clientX, e.clientY, hitObj);
+      if (e.pointerType === 'touch') {
+        hideCursorTooltip();
+      } else {
+        updateCursorTooltip(e.clientX, e.clientY, hitObj);
+      }
     });
 
-    window.addEventListener('pointerup', () => {
+    function handlePointerRelease(e) {
+      if (e && e.pointerType === 'touch') {
+        activeTouchPointers.delete(e.pointerId);
+        if (activeTouchPointers.size < 2) {
+          lastPinchDist = 0;
+          if (camDragMode === 'pinch') camDragMode = null;
+        }
+        if (activeTouchPointers.size === 0) {
+          camDragMode = null;
+          isDraggingGb = false;
+          isHookDragging = false;
+        }
+        return;
+      }
       camDragMode = null;
       isDraggingGb = false;
       isHookDragging = false;
-    });
+    }
+
+    window.addEventListener('pointerup', handlePointerRelease);
+    window.addEventListener('pointercancel', handlePointerRelease);
 
     window.addEventListener('wheel', (e) => {
       if (gameState.isPaused) return;
@@ -2611,6 +2715,8 @@
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
+      const basePreset = CAMERA_PRESETS[gameState.viewMode] || CAMERA_PRESETS.textbook;
+      cameraRig.initialDistance = getResponsivePresetDistance(basePreset.distance);
     });
 
     // =========================================================================
@@ -2622,11 +2728,11 @@
         const active = btn.dataset.tool === gameState.activeTool;
         const recommended = !active && btn.dataset.tool === recTool;
         if (active) {
-          btn.className = 'tool-btn px-2.5 sm:px-3.5 py-2 rounded-xl text-xs font-bold border transition cursor-pointer flex items-center gap-1.5 bg-sky-600 text-white border-sky-300 shadow-md scale-105';
+          btn.className = 'tool-btn px-2.5 sm:px-3.5 py-2 min-h-[40px] shrink-0 rounded-xl text-xs font-bold border transition cursor-pointer flex items-center gap-1.5 bg-sky-600 text-white border-sky-300 shadow-md scale-105';
         } else if (recommended) {
-          btn.className = 'tool-btn px-2.5 sm:px-3.5 py-2 rounded-xl text-xs font-bold border transition cursor-pointer flex items-center gap-1.5 bg-emerald-700/80 hover:bg-emerald-600 text-white border-emerald-300 ring-2 ring-emerald-400/70 animate-pulse';
+          btn.className = 'tool-btn px-2.5 sm:px-3.5 py-2 min-h-[40px] shrink-0 rounded-xl text-xs font-bold border transition cursor-pointer flex items-center gap-1.5 bg-emerald-700/80 hover:bg-emerald-600 text-white border-emerald-300 ring-2 ring-emerald-400/70 animate-pulse';
         } else {
-          btn.className = 'tool-btn px-2.5 sm:px-3.5 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer flex items-center gap-1.5 bg-slate-800/85 hover:bg-slate-700 text-slate-200 border-slate-600/50';
+          btn.className = 'tool-btn px-2.5 sm:px-3.5 py-2 min-h-[40px] shrink-0 rounded-xl text-xs font-semibold border transition cursor-pointer flex items-center gap-1.5 bg-slate-800/85 hover:bg-slate-700 text-slate-200 border-slate-600/50';
         }
       });
     }
@@ -2684,11 +2790,47 @@
       document.getElementById('guide-modal').classList.add('hidden');
     });
 
-    let isCoachCollapsed = false;
-    document.getElementById('btn-toggle-coach').addEventListener('click', () => {
-      isCoachCollapsed = !isCoachCollapsed;
+    let isCoachCollapsed = window.innerWidth < 640;
+    function applyCoachCollapsedState() {
       document.getElementById('coach-card-body').classList.toggle('hidden', isCoachCollapsed);
       document.getElementById('btn-toggle-coach').textContent = isCoachCollapsed ? 'แสดง' : 'ซ่อน';
+    }
+    applyCoachCollapsedState();
+    document.getElementById('btn-toggle-coach').addEventListener('click', () => {
+      isCoachCollapsed = !isCoachCollapsed;
+      applyCoachCollapsedState();
+    });
+
+    // On-screen Touch Camera Controls
+    document.getElementById('btn-cam-zoom-in').addEventListener('click', () => {
+      cameraRig.targetDistance = THREE.MathUtils.clamp(
+        cameraRig.targetDistance - 0.35,
+        cameraRig.minDistance,
+        cameraRig.maxDistance
+      );
+    });
+    document.getElementById('btn-cam-zoom-out').addEventListener('click', () => {
+      cameraRig.targetDistance = THREE.MathUtils.clamp(
+        cameraRig.targetDistance + 0.35,
+        cameraRig.minDistance,
+        cameraRig.maxDistance
+      );
+    });
+    document.getElementById('btn-cam-reset-mini').addEventListener('click', () => {
+      resetCameraView(false);
+    });
+    const touchOrbitBtn = document.getElementById('btn-touch-orbit-toggle');
+    touchOrbitBtn.addEventListener('click', () => {
+      gameState.touchOrbitMode = !gameState.touchOrbitMode;
+      touchOrbitBtn.className = gameState.touchOrbitMode
+        ? 'w-10 h-10 rounded-xl bg-sky-600 border border-sky-300 text-sm font-bold text-white shadow-lg active:scale-95 transition cursor-pointer flex items-center justify-center'
+        : 'w-10 h-10 rounded-xl glass-panel border border-slate-500/40 text-sm font-bold text-slate-200 hover:bg-slate-700/80 active:scale-95 transition cursor-pointer flex items-center justify-center';
+      showAlert(
+        gameState.touchOrbitMode
+          ? 'เปิดโหมด 1 นิ้วหมุนมุมกล้อง (แตะ 🔄 อีกครั้งเพื่อกลับไปใช้เครื่องมือ)'
+          : 'กลับสู่โหมดใช้เครื่องมือผ่าตัดแล้ว',
+        false
+      );
     });
 
     function selectTool(toolName) {
