@@ -76,7 +76,7 @@
 <body>
   <!-- 3D Viewport Container -->
   <div id="canvas-container"></div>
-  <div class="lap-vignette"></div>
+  <div id="lap-vignette" class="lap-vignette transition-opacity duration-300" style="opacity: 0.12;"></div>
   <!-- 3D Pinned Anatomy Labels Layer -->
   <div id="anatomy-labels-layer" class="fixed inset-0 z-10 pointer-events-none overflow-hidden hidden"></div>
 
@@ -97,6 +97,14 @@
       <div id="hud-hover" class="hidden md:block text-xs text-slate-300 pr-2 border-r border-slate-700/80">
         เป้าหมาย: -
       </div>
+      <button
+        id="btn-toggle-view"
+        type="button"
+        title="สลับมุมมองระหว่างตำรากับกล้องส่อง Laparoscope"
+        class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer bg-indigo-700/85 hover:bg-indigo-600 border-indigo-400/40 text-white"
+      >
+        มุมมอง: ตำรา
+      </button>
       <button
         id="btn-toggle-mode"
         type="button"
@@ -542,12 +550,12 @@
         hasDenseAdhesions: false,
         requiredAdhesionClearance: 0,
         pullResistanceMultiplier: 1.0,
-        cysticDuctPos: new THREE.Vector3(0.32, 0.12, 0.10),
-        cysticDuctRotZ: -0.58,
+        cysticDuctPos: new THREE.Vector3(-0.05, 0.00, 0.08),
+        cysticDuctRotZ: -1.49,
         cysticDuctScaleY: 1.0,
-        cysticArteryPos: new THREE.Vector3(0.46, 0.24, -0.06),
-        cysticArteryRotZ: -0.45,
-        commonBileDuctPos: new THREE.Vector3(-0.18, -0.18, 0.0),
+        cysticArteryPos: new THREE.Vector3(0.08, 0.28, 0.03),
+        cysticArteryRotZ: -1.32,
+        commonBileDuctPos: new THREE.Vector3(0.30, -0.02, 0.05),
         startingScore: 100,
         requiredClipsPerTarget: 2,
         targetTimeSeconds: 120
@@ -560,12 +568,12 @@
         hasDenseAdhesions: true,
         requiredAdhesionClearance: 0.8,
         pullResistanceMultiplier: 0.72,
-        cysticDuctPos: new THREE.Vector3(0.34, 0.10, 0.12),
-        cysticDuctRotZ: -0.55,
+        cysticDuctPos: new THREE.Vector3(-0.04, -0.01, 0.09),
+        cysticDuctRotZ: -1.46,
         cysticDuctScaleY: 0.95,
-        cysticArteryPos: new THREE.Vector3(0.48, 0.22, -0.05),
-        cysticArteryRotZ: -0.42,
-        commonBileDuctPos: new THREE.Vector3(-0.16, -0.18, 0.02),
+        cysticArteryPos: new THREE.Vector3(0.09, 0.26, 0.04),
+        cysticArteryRotZ: -1.30,
+        commonBileDuctPos: new THREE.Vector3(0.31, -0.02, 0.05),
         startingScore: 110,
         requiredClipsPerTarget: 2,
         targetTimeSeconds: 150
@@ -578,12 +586,12 @@
         hasDenseAdhesions: false,
         requiredAdhesionClearance: 0,
         pullResistanceMultiplier: 0.85,
-        cysticDuctPos: new THREE.Vector3(0.14, 0.05, 0.14),
-        cysticDuctRotZ: -0.42,
-        cysticDuctScaleY: 0.72,
-        cysticArteryPos: new THREE.Vector3(0.30, 0.18, 0.04),
-        cysticArteryRotZ: -0.35,
-        commonBileDuctPos: new THREE.Vector3(-0.06, -0.14, 0.05),
+        cysticDuctPos: new THREE.Vector3(0.05, -0.01, 0.08),
+        cysticDuctRotZ: -1.42,
+        cysticDuctScaleY: 0.68,
+        cysticArteryPos: new THREE.Vector3(0.12, 0.24, 0.04),
+        cysticArteryRotZ: -1.26,
+        commonBileDuctPos: new THREE.Vector3(0.22, -0.02, 0.06),
         startingScore: 120,
         requiredClipsPerTarget: 2,
         targetTimeSeconds: 150
@@ -744,8 +752,8 @@
     // =========================================================================
     const container = document.getElementById('canvas-container');
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#0c0709');
-    scene.fog = new THREE.FogExp2('#160a0d', 0.085);
+    scene.background = new THREE.Color('#1d1215');
+    scene.fog = new THREE.FogExp2('#1d1215', 0.028);
 
     const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.08, 60);
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -842,22 +850,22 @@
     cavityTex.bumpMap.repeat.set(3, 3);
     const fatTex = createTissueTextures('#d9ba6b', '#b88f3d', '#f2de9b', 22);
 
-    // Lighting + Camera-Mounted Laparoscope Xenon Light
-    const hemiLight = new THREE.HemisphereLight('#ffe9df', '#2d1216', 0.65);
+    // Lighting + Studio Medical Animation Illumination
+    const hemiLight = new THREE.HemisphereLight('#fff5f0', '#4a2a2e', 1.05);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight('#fff5eb', 0.85);
-    keyLight.position.set(2.5, 4.8, 3.5);
+    const keyLight = new THREE.DirectionalLight('#ffffff', 1.10);
+    keyLight.position.set(1.8, 3.8, 4.2);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(1024, 1024);
     keyLight.shadow.bias = -0.0005;
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight('#ff9e8a', 0.35);
+    const rimLight = new THREE.DirectionalLight('#ffd1c4', 0.45);
     rimLight.position.set(-3.5, 1.8, -2.8);
     scene.add(rimLight);
 
-    const scopeLight = new THREE.PointLight('#fffaf2', 1.35, 12, 1.4);
+    const scopeLight = new THREE.PointLight('#fffaf2', 1.0, 12, 1.2);
     camera.add(scopeLight);
     scene.add(camera);
 
@@ -956,25 +964,104 @@
         clearcoatRoughness: 0.18
       })
     );
-    liverMesh.position.set(0.05, 1.08, -0.18);
-    liverMesh.rotation.set(0.08, -0.05, -0.06);
+    liverMesh.position.set(-0.48, 0.95, -0.58);
+    liverMesh.rotation.set(0.08, 0.10, -0.04);
     liverMesh.castShadow = true;
     liverMesh.receiveShadow = true;
     breathingOrganGroup.add(liverMesh);
 
+    // Textbook Anatomical Landmarks: Portal Vein (Blue), IVC/Aorta (Red), Duodenum, Hepatic Ducts & Hepatic Artery
+    const portalVeinCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.35, -0.88, -0.36),
+      new THREE.Vector3(0.48, -0.05, -0.34),
+      new THREE.Vector3(0.64, 0.55, -0.35),
+      new THREE.Vector3(0.76, 1.02, -0.36)
+    ]);
+    const portalVeinMesh = new THREE.Mesh(
+      new THREE.TubeGeometry(portalVeinCurve, 24, 0.19, 16, false),
+      new THREE.MeshPhysicalMaterial({ color: '#3b82f6', roughness: 0.35, clearcoat: 0.6 })
+    );
+    breathingOrganGroup.add(portalVeinMesh);
+
+    const ivcCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.96, -0.90, -0.50),
+      new THREE.Vector3(0.98, 0.10, -0.50),
+      new THREE.Vector3(1.00, 1.05, -0.50)
+    ]);
+    const ivcMesh = new THREE.Mesh(
+      new THREE.TubeGeometry(ivcCurve, 20, 0.22, 16, false),
+      new THREE.MeshPhysicalMaterial({ color: '#d94f5c', roughness: 0.35, clearcoat: 0.6 })
+    );
+    breathingOrganGroup.add(ivcMesh);
+
+    const duodenumCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.12, -0.82, 0.24),
+      new THREE.Vector3(0.55, -0.62, 0.28),
+      new THREE.Vector3(1.02, -0.45, 0.28),
+      new THREE.Vector3(1.32, -0.32, 0.24)
+    ]);
+    const duodenumMesh = new THREE.Mesh(
+      new THREE.TubeGeometry(duodenumCurve, 24, 0.26, 18, false),
+      new THREE.MeshPhysicalMaterial({ color: '#b8a39d', roughness: 0.48, clearcoat: 0.45 })
+    );
+    breathingOrganGroup.add(duodenumMesh);
+
+    const hepaticDuctMat = new THREE.MeshPhysicalMaterial({
+      color: '#6b9e2b',
+      roughness: 0.34,
+      clearcoat: 0.7
+    });
+    const leftHepaticDuct = new THREE.Mesh(
+      new THREE.TubeGeometry(
+        new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0.24, 0.56, 0.05),
+          new THREE.Vector3(0.06, 0.72, 0.04),
+          new THREE.Vector3(-0.18, 0.88, 0.02)
+        ]),
+        16, 0.062, 14, false
+      ),
+      hepaticDuctMat
+    );
+    const rightHepaticDuct = new THREE.Mesh(
+      new THREE.TubeGeometry(
+        new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0.24, 0.56, 0.05),
+          new THREE.Vector3(0.30, 0.82, 0.04),
+          new THREE.Vector3(0.36, 1.08, 0.02)
+        ]),
+        16, 0.064, 14, false
+      ),
+      hepaticDuctMat
+    );
+    breathingOrganGroup.add(leftHepaticDuct, rightHepaticDuct);
+
+    const hepaticArteryMesh = new THREE.Mesh(
+      new THREE.TubeGeometry(
+        new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0.58, -0.68, -0.04),
+          new THREE.Vector3(0.59, 0.18, -0.04),
+          new THREE.Vector3(0.62, 0.66, -0.05),
+          new THREE.Vector3(0.64, 1.05, -0.06)
+        ]),
+        20, 0.052, 14, false
+      ),
+      new THREE.MeshPhysicalMaterial({ color: '#881337', roughness: 0.32, clearcoat: 0.7 })
+    );
+    breathingOrganGroup.add(hepaticArteryMesh);
+
     // Calot's Triangle Fibrofatty Tissue Overlay
     const calotsZoneGroup = new THREE.Group();
-    calotsZoneGroup.position.set(0.28, 0.09, 0.07);
+    calotsZoneGroup.position.set(-0.04, 0.14, 0.12);
     breathingOrganGroup.add(calotsZoneGroup);
 
-    const calotsOverlayGeo = new THREE.IcosahedronGeometry(0.42, 3);
+    const calotsOverlayGeo = new THREE.IcosahedronGeometry(0.38, 3);
     const coPos = calotsOverlayGeo.attributes.position;
     for (let i = 0; i < coPos.count; i++) {
       const vx = coPos.getX(i);
       const vy = coPos.getY(i);
       const vz = coPos.getZ(i);
       const n = 1 + 0.14 * Math.sin(vx * 9) * Math.cos(vy * 9 + vz * 7);
-      coPos.setXYZ(i, vx * 1.22 * n, vy * 0.72 * n, vz * 0.85 * n);
+      coPos.setXYZ(i, vx * 1.15 * n, vy * 0.68 * n, vz * 0.78 * n);
     }
     calotsOverlayGeo.computeVertexNormals();
 
@@ -986,7 +1073,7 @@
         bumpScale: 0.025,
         color: '#e6c97a',
         transparent: true,
-        opacity: 0.56,
+        opacity: 0.38,
         roughness: 0.55,
         clearcoat: 0.45,
         clearcoatRoughness: 0.32
@@ -1020,13 +1107,13 @@
         clearcoatRoughness: 0.4
       })
     );
-    denseAdhesionMesh.position.set(0.55, 0.26, 0.16);
+    denseAdhesionMesh.position.set(-0.46, 0.04, 0.20);
     denseAdhesionMesh.visible = false;
     breathingOrganGroup.add(denseAdhesionMesh);
 
-    // Pear-Shaped Organic Gallbladder (LatheGeometry)
+    // Pear-Shaped Organic Gallbladder (LatheGeometry) - Anterior Textbook Left Placement
     const gallbladderGroup = new THREE.Group();
-    const gbInitialPos = new THREE.Vector3(0.78, 0.34, 0.18);
+    const gbInitialPos = new THREE.Vector3(-0.82, -0.18, 0.14);
     gallbladderGroup.position.copy(gbInitialPos);
     breathingOrganGroup.add(gallbladderGroup);
 
@@ -1054,14 +1141,14 @@
         clearcoatRoughness: 0.16
       })
     );
-    gallbladderBodyMesh.rotation.z = -0.92;
+    gallbladderBodyMesh.rotation.z = 1.85;
     gallbladderBodyMesh.castShadow = true;
     gallbladderBodyMesh.receiveShadow = true;
     gallbladderGroup.add(gallbladderBodyMesh);
 
-    const detachedTargetPos = new THREE.Vector3(0.55, 0.85, 0.55);
+    const detachedTargetPos = new THREE.Vector3(-0.65, 0.48, 0.35);
     const specimenBagGroup = new THREE.Group();
-    specimenBagGroup.position.set(1.35, 0.65, 0.85);
+    specimenBagGroup.position.set(-0.92, 0.56, 0.55);
     specimenBagGroup.visible = false;
     surgeryWorldGroup.add(specimenBagGroup);
 
@@ -1087,7 +1174,7 @@
     bagRimMesh.position.y = 0.36;
     specimenBagGroup.add(bagRimMesh);
 
-    const specimenBagTargetPos = new THREE.Vector3(1.35, 0.65, 0.85);
+    const specimenBagTargetPos = new THREE.Vector3(-0.92, 0.56, 0.55);
 
     // Organic Curved Biliary Structures Helper
     function createBiliaryStructure(config) {
@@ -1139,6 +1226,17 @@
       const clipsGroup = new THREE.Group();
       group.add(clipsGroup);
 
+      const stumpGroup = new THREE.Group();
+      stumpGroup.visible = false;
+      const stumpHeight = config.length * 0.28;
+      const stumpGeo = new THREE.CylinderGeometry(config.radius, config.radius, stumpHeight, 16);
+      const stumpNeg = new THREE.Mesh(stumpGeo, mat);
+      stumpNeg.position.set(0, -config.length * 0.34, 0);
+      const stumpPos = new THREE.Mesh(stumpGeo, mat);
+      stumpPos.position.set(0, config.length * 0.34, 0);
+      stumpGroup.add(stumpNeg, stumpPos);
+      group.add(stumpGroup);
+
       return {
         id: config.id,
         structureName: config.structureName,
@@ -1159,6 +1257,7 @@
         hitMesh,
         mat,
         clipsGroup,
+        stumpGroup,
 
         setHighlighted(flag) {
           this.isHighlighted = Boolean(flag);
@@ -1190,18 +1289,17 @@
             metalness: 0.92,
             roughness: 0.16
           });
-          const armA = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.022, 0.024), clipMat);
+          const armA = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.024, 0.026), clipMat);
           armA.position.set(0, 0, 0.032);
-          const armB = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.022, 0.024), clipMat);
+          const armB = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.024, 0.026), clipMat);
           armB.position.set(0, 0, -0.032);
-          const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.022, 0.088), clipMat);
-          bridge.position.set(-0.056, 0, 0);
+          const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.024, 0.090), clipMat);
+          bridge.position.set(-0.072, 0, 0);
           clipGroup.add(armA, armB, bridge);
 
-          const localPt = this.group.worldToLocal(worldHitPoint.clone());
-          localPt.y = THREE.MathUtils.clamp(localPt.y, -0.24, 0.24);
-          clipGroup.position.copy(localPt);
-          clipGroup.rotation.z = 0.18 * (this.currentClips % 2 === 0 ? -1 : 1);
+          const clipY = this.currentClips === 1 ? -0.14 : 0.14;
+          clipGroup.position.set(0, clipY, 0);
+          clipGroup.rotation.z = 0.08 * (this.currentClips % 2 === 0 ? -1 : 1);
           this.clipsGroup.add(clipGroup);
         },
 
@@ -1234,6 +1332,7 @@
           this.isCut = true;
           this.mesh.visible = false;
           if (this.hitMesh) this.hitMesh.visible = false;
+          this.stumpGroup.visible = true;
           return {
             ok: true,
             isCritical: false,
@@ -1248,6 +1347,7 @@
           this.isHighlighted = false;
           this.mesh.visible = true;
           if (this.hitMesh) this.hitMesh.visible = true;
+          this.stumpGroup.visible = false;
           this.mat.color.copy(this.normalColor);
           this.mat.emissive.set('#000000');
           this.mat.emissiveIntensity = 0;
@@ -1271,10 +1371,10 @@
       color: '#76b82a',
       veinColor: '#4c7a16',
       accentColor: '#bef264',
-      radius: 0.052,
+      radius: 0.062,
       length: 0.72,
-      position: new THREE.Vector3(0.32, 0.12, 0.10),
-      rotZ: -0.58,
+      position: new THREE.Vector3(-0.05, 0.00, 0.08),
+      rotZ: -1.49,
       requiredClips: 2
     });
 
@@ -1283,13 +1383,13 @@
       structureName: 'Cystic Artery',
       role: 'Target',
       leakTypeOnDamage: 'Bleeding',
-      color: '#d62839',
+      color: '#e11d48',
       veinColor: '#7f1d1d',
       accentColor: '#fda4af',
-      radius: 0.040,
-      length: 0.68,
-      position: new THREE.Vector3(0.46, 0.24, -0.06),
-      rotZ: -0.45,
+      radius: 0.046,
+      length: 0.84,
+      position: new THREE.Vector3(0.08, 0.28, 0.03),
+      rotZ: -1.32,
       requiredClips: 2
     });
 
@@ -1301,10 +1401,10 @@
       color: '#d98a16',
       veinColor: '#854d0e',
       accentColor: '#fde68a',
-      radius: 0.070,
-      length: 1.15,
-      position: new THREE.Vector3(-0.18, -0.18, 0.0),
-      rotZ: 0.14,
+      radius: 0.078,
+      length: 1.45,
+      position: new THREE.Vector3(0.30, -0.02, 0.05),
+      rotZ: 0.10,
       requiredClips: 2
     });
 
@@ -1546,6 +1646,7 @@
       detachmentProgress: 0,
       baggingProgress: 0,
       learningMode: true,
+      viewMode: 'textbook',
       cbdSafetyShieldUsed: false,
       debriefNotes: [],
       hasSavedResult: false
@@ -1722,24 +1823,62 @@
     // =========================================================================
     // 6. IN-SCENE CASE LOADING & STATE RESET
     // =========================================================================
+    const CAMERA_PRESETS = {
+      textbook: {
+        pivot: new THREE.Vector3(-0.08, 0.08, 0.04),
+        yaw: 0.0,
+        pitch: 0.05,
+        distance: 2.55,
+        vignetteOpacity: '0.12'
+      },
+      laparoscope: {
+        pivot: new THREE.Vector3(-0.12, 0.05, 0.05),
+        yaw: -0.35,
+        pitch: 0.34,
+        distance: 2.85,
+        vignetteOpacity: '1'
+      }
+    };
+
     const cameraRig = {
-      pivot: new THREE.Vector3(0.25, 0.12, 0.05),
-      initialPivot: new THREE.Vector3(0.25, 0.12, 0.05),
-      targetPivot: new THREE.Vector3(0.25, 0.12, 0.05),
-      yaw: 0.42,
-      pitch: 0.46,
-      targetYaw: 0.42,
-      targetPitch: 0.46,
-      initialYaw: 0.42,
-      initialPitch: 0.46,
-      distance: 3.35,
-      targetDistance: 3.35,
-      initialDistance: 3.35,
-      minDistance: 1.5,
-      maxDistance: 7.5,
-      minPitch: -0.25,
+      pivot: CAMERA_PRESETS.textbook.pivot.clone(),
+      initialPivot: CAMERA_PRESETS.textbook.pivot.clone(),
+      targetPivot: CAMERA_PRESETS.textbook.pivot.clone(),
+      yaw: CAMERA_PRESETS.textbook.yaw,
+      pitch: CAMERA_PRESETS.textbook.pitch,
+      targetYaw: CAMERA_PRESETS.textbook.yaw,
+      targetPitch: CAMERA_PRESETS.textbook.pitch,
+      initialYaw: CAMERA_PRESETS.textbook.yaw,
+      initialPitch: CAMERA_PRESETS.textbook.pitch,
+      distance: CAMERA_PRESETS.textbook.distance,
+      targetDistance: CAMERA_PRESETS.textbook.distance,
+      initialDistance: CAMERA_PRESETS.textbook.distance,
+      minDistance: 1.4,
+      maxDistance: 6.5,
+      minPitch: -0.35,
       maxPitch: 1.25
     };
+
+    function setCameraViewMode(mode, instant = false) {
+      const preset = CAMERA_PRESETS[mode] || CAMERA_PRESETS.textbook;
+      gameState.viewMode = mode === 'laparoscope' ? 'laparoscope' : 'textbook';
+      cameraRig.initialPivot.copy(preset.pivot);
+      cameraRig.initialYaw = preset.yaw;
+      cameraRig.initialPitch = preset.pitch;
+      cameraRig.initialDistance = preset.distance;
+      resetCameraView(instant);
+
+      const vignette = document.getElementById('lap-vignette');
+      if (vignette) vignette.style.opacity = preset.vignetteOpacity;
+
+      const viewBtn = document.getElementById('btn-toggle-view');
+      if (viewBtn) {
+        viewBtn.textContent = gameState.viewMode === 'textbook' ? 'มุมมอง: ตำรา' : 'มุมมอง: กล้องส่อง';
+        viewBtn.className = gameState.viewMode === 'textbook'
+          ? 'px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer bg-indigo-700/85 hover:bg-indigo-600 border-indigo-400/40 text-white'
+          : 'px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer bg-slate-700/90 hover:bg-slate-600 border-slate-400/40 text-white';
+      }
+    }
 
     function resetCameraView(instant = false) {
       cameraRig.targetYaw = cameraRig.initialYaw;
@@ -1767,7 +1906,7 @@
       specimenBagGroup.visible = false;
 
       calotsOverlayMesh.visible = true;
-      calotsOverlayMesh.material.opacity = 0.56;
+      calotsOverlayMesh.material.opacity = 0.38;
       calotsOverlayMesh.scale.set(1.0, 1.0, 1.0);
 
       cysticDuct.basePos.copy(cfg.cysticDuctPos);
@@ -1863,7 +2002,7 @@
       const overlayScale = Math.max(0.15, 1 - gameState.exposureProgress * 0.85);
       calotsOverlayMesh.scale.set(overlayScale, overlayScale, overlayScale);
       const fadeRatio = Math.max(0, 1 - gameState.exposureProgress / gameState.requiredExposure);
-      calotsOverlayMesh.material.opacity = 0.56 * fadeRatio;
+      calotsOverlayMesh.material.opacity = 0.38 * fadeRatio;
       if (isExposureComplete()) {
         calotsOverlayMesh.visible = false;
       }
@@ -2372,6 +2511,17 @@
       refreshHud();
     }
 
+    document.getElementById('btn-toggle-view').addEventListener('click', () => {
+      const nextView = gameState.viewMode === 'textbook' ? 'laparoscope' : 'textbook';
+      setCameraViewMode(nextView, false);
+      showAlert(
+        nextView === 'textbook'
+          ? 'สลับเป็นมุมมองตำรา (เห็นกายวิภาคด้านหน้าชัดเจน)'
+          : 'สลับเป็นมุมมองกล้องส่อง Laparoscope',
+        false
+      );
+    });
+
     document.getElementById('btn-toggle-mode').addEventListener('click', () => {
       setLearningMode(!gameState.learningMode);
       showAlert(
@@ -2764,9 +2914,9 @@
         getText: () => 'Liver (ตับ)',
         getWorldPos: (out) => {
           liverMesh.getWorldPosition(out);
-          out.x += 0.15;
-          out.y -= 0.25;
-          out.z += 0.30;
+          out.x -= 0.15;
+          out.y -= 0.38;
+          out.z += 0.50;
         }
       },
       {
@@ -2776,7 +2926,8 @@
         getText: () => 'Gallbladder (ถุงน้ำดี)',
         getWorldPos: (out) => {
           gallbladderBodyMesh.getWorldPosition(out);
-          out.y += 0.28;
+          out.x -= 0.10;
+          out.y -= 0.24;
         }
       },
       {
@@ -2796,7 +2947,7 @@
         getText: () => `Calot's Triangle (${Math.round(gameState.exposureProgress * 100)}%)`,
         getWorldPos: (out) => {
           calotsZoneGroup.getWorldPosition(out);
-          out.y += 0.16;
+          out.y += 0.02;
         }
       },
       {
@@ -2809,7 +2960,8 @@
         },
         getWorldPos: (out) => {
           cysticDuct.mesh.getWorldPosition(out);
-          out.x += 0.08;
+          out.x -= 0.04;
+          out.y -= 0.15;
         }
       },
       {
@@ -2822,7 +2974,8 @@
         },
         getWorldPos: (out) => {
           cysticArtery.mesh.getWorldPosition(out);
-          out.y += 0.16;
+          out.x -= 0.02;
+          out.y += 0.14;
         }
       },
       {
@@ -2832,8 +2985,8 @@
         getText: () => '⚠️ Common Bile Duct (ห้ามตัด!)',
         getWorldPos: (out) => {
           commonBileDuct.mesh.getWorldPosition(out);
-          out.x -= 0.12;
-          out.y -= 0.10;
+          out.x += 0.28;
+          out.y -= 0.14;
         }
       },
       {
@@ -2843,7 +2996,7 @@
         getText: () => 'Specimen Bag (ถุงเก็บชิ้นเนื้อ)',
         getWorldPos: (out) => {
           specimenBagGroup.getWorldPosition(out);
-          out.y += 0.45;
+          out.y += 0.38;
         }
       }
     ];
@@ -2963,7 +3116,7 @@
 
         const desiredGbPos = gbInitialPos.clone();
         if (gameState.exposureProgress > 0) {
-          desiredGbPos.add(new THREE.Vector3(0.32, 0.24, 0.16).multiplyScalar(gameState.exposureProgress));
+          desiredGbPos.add(new THREE.Vector3(-0.22, 0.24, 0.08).multiplyScalar(gameState.exposureProgress));
         }
         if (gameState.detachmentProgress > 0) {
           desiredGbPos.lerp(detachedTargetPos, gameState.detachmentProgress);
@@ -2984,9 +3137,10 @@
         const camRight = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
         const camUp = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
         const camForward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+        const sideSign = gameState.activeTool === 'Grasper' ? -0.95 : 0.95;
         const trocarAnchor = camera.position.clone()
-          .addScaledVector(camRight, 1.05)
-          .addScaledVector(camUp, -0.82)
+          .addScaledVector(camRight, sideSign)
+          .addScaledVector(camUp, -0.78)
           .addScaledVector(camForward, 0.35);
 
         const shaftDir = trocarAnchor.sub(toolRigGroup.position).normalize();
@@ -3060,6 +3214,7 @@
       renderer.render(scene, camera);
     }
 
+    setCameraViewMode('textbook', true);
     setLearningMode(true);
     previewCase(0);
     refreshHud();
