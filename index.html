@@ -180,7 +180,7 @@
   <div id="cursor-tooltip" class="fixed z-30 pointer-events-none hidden px-2.5 py-1.5 rounded-lg text-xs font-semibold shadow-xl border backdrop-blur-md whitespace-nowrap transition-opacity duration-75"></div>
 
   <!-- Left Side: Clinical Teaching Coach Card + 5-Step Surgical Checklist & Progress Bars -->
-  <aside class="fixed top-28 sm:top-24 lg:top-20 left-3 z-20 w-[min(calc(100vw-4.25rem),288px)] flex flex-col gap-2.5 pointer-events-none">
+  <aside id="coach-aside" class="fixed top-28 sm:top-24 lg:top-20 left-3 z-20 w-[min(calc(100vw-4.25rem),288px)] flex flex-col gap-2.5 pointer-events-none">
     <div id="teaching-coach-card" class="glass-panel rounded-2xl p-3 pointer-events-auto border border-emerald-400/30">
       <div class="flex items-center justify-between gap-2 mb-1.5">
         <div class="flex items-center gap-1.5 min-w-0">
@@ -280,7 +280,7 @@
   </div>
 
   <!-- Bottom Action Hint & Tool Toolbar -->
-  <footer style="padding-bottom: env(safe-area-inset-bottom);" class="fixed bottom-3 left-2 right-2 sm:left-3 sm:right-3 z-20 flex flex-col items-center gap-2 pointer-events-none">
+  <footer id="bottom-footer" style="padding-bottom: env(safe-area-inset-bottom);" class="fixed bottom-3 left-2 right-2 sm:left-3 sm:right-3 z-20 flex flex-col items-center gap-2 pointer-events-none">
     <div id="action-hint-bar" class="glass-panel rounded-xl px-3.5 py-1.5 text-center text-xs text-sky-200 max-w-3xl pointer-events-auto">
       คำแนะนำ: เลือกเคสและกดเริ่มหัตถการ
     </div>
@@ -1999,8 +1999,8 @@
 
     function getResponsivePresetDistance(baseDist) {
       const aspect = window.innerWidth / Math.max(1, window.innerHeight);
-      if (aspect < 0.85) return baseDist * 1.35;
-      if (aspect < 1.05) return baseDist * 1.15;
+      if (aspect < 0.85) return baseDist * 1.55;
+      if (aspect < 1.05) return baseDist * 1.20;
       return baseDist;
     }
 
@@ -2711,12 +2711,43 @@
       else if (e.key === '6') selectTool('Suction');
     });
 
+    function syncResponsiveHudOffsets() {
+      const topHud = document.getElementById('top-hud');
+      const coachAside = document.getElementById('coach-aside');
+      const alertBanner = document.getElementById('alert-banner');
+      const demoBanner = document.getElementById('demo-banner');
+      const bottomFooter = document.getElementById('bottom-footer');
+      const touchControls = document.getElementById('touch-cam-controls');
+
+      if (topHud) {
+        const topPx = Math.ceil(topHud.getBoundingClientRect().bottom) + 8;
+        if (coachAside) coachAside.style.top = `${topPx}px`;
+        if (alertBanner) alertBanner.style.top = `${topPx}px`;
+        if (demoBanner) demoBanner.style.top = `${topPx}px`;
+      }
+
+      if (bottomFooter && touchControls) {
+        const footerRect = bottomFooter.getBoundingClientRect();
+        const bottomPx = Math.max(120, Math.ceil(window.innerHeight - footerRect.top) + 10);
+        touchControls.style.bottom = `${bottomPx}px`;
+      }
+    }
+
     window.addEventListener('resize', () => {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
       const basePreset = CAMERA_PRESETS[gameState.viewMode] || CAMERA_PRESETS.textbook;
+      const prevInitDist = cameraRig.initialDistance;
       cameraRig.initialDistance = getResponsivePresetDistance(basePreset.distance);
+      if (Math.abs(cameraRig.targetDistance - prevInitDist) < 0.08) {
+        cameraRig.targetDistance = cameraRig.initialDistance;
+      }
+      if (!userToggledCoach) {
+        isCoachCollapsed = window.innerWidth < 768 || window.innerHeight < 680;
+        applyCoachCollapsedState();
+      }
+      syncResponsiveHudOffsets();
     });
 
     // =========================================================================
@@ -2790,13 +2821,16 @@
       document.getElementById('guide-modal').classList.add('hidden');
     });
 
-    let isCoachCollapsed = window.innerWidth < 640;
+    let userToggledCoach = false;
+    let isCoachCollapsed = window.innerWidth < 768 || window.innerHeight < 680;
     function applyCoachCollapsedState() {
       document.getElementById('coach-card-body').classList.toggle('hidden', isCoachCollapsed);
       document.getElementById('btn-toggle-coach').textContent = isCoachCollapsed ? 'แสดง' : 'ซ่อน';
+      requestAnimationFrame(syncResponsiveHudOffsets);
     }
     applyCoachCollapsedState();
     document.getElementById('btn-toggle-coach').addEventListener('click', () => {
+      userToggledCoach = true;
       isCoachCollapsed = !isCoachCollapsed;
       applyCoachCollapsedState();
     });
@@ -3410,6 +3444,7 @@
       document.getElementById('action-hint-bar').textContent = buildActionHint();
       updateToolbarClasses();
       updateCoachCard();
+      requestAnimationFrame(syncResponsiveHudOffsets);
 
       const expPct = Math.round(gameState.exposureProgress * 100);
       document.getElementById('label-exposure').textContent = isExposureComplete()
@@ -3585,6 +3620,11 @@
       if (!showLayer) return;
 
       const rect = renderer.domElement.getBoundingClientRect();
+      const topHudEl = document.getElementById('top-hud');
+      const footerEl = document.getElementById('bottom-footer');
+      const minY = (topHudEl ? Math.ceil(topHudEl.getBoundingClientRect().bottom) : 56) + 22;
+      const maxY = (footerEl ? Math.floor(footerEl.getBoundingClientRect().top) : rect.height - 96) - 6;
+
       anatomyLabelElements.forEach(({ spec, el }) => {
         if (!spec.isVisible()) {
           el.classList.add('hidden');
@@ -3596,15 +3636,17 @@
           el.classList.add('hidden');
           return;
         }
-        const x = (labelProjVec.x * 0.5 + 0.5) * rect.width;
+        const rawX = (labelProjVec.x * 0.5 + 0.5) * rect.width;
         const y = (-labelProjVec.y * 0.5 + 0.5) * rect.height;
-        if (x < 40 || x > rect.width - 40 || y < 56 || y > rect.height - 96) {
+        if (rawX < -30 || rawX > rect.width + 30 || y < minY || y > maxY) {
           el.classList.add('hidden');
           return;
         }
         el.textContent = spec.getText();
         el.classList.remove('hidden');
-        el.style.transform = `translate(-50%, -100%) translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+        const halfW = Math.ceil((el.offsetWidth || 100) * 0.5) + 8;
+        const clampedX = Math.min(rect.width - halfW, Math.max(halfW, rawX));
+        el.style.transform = `translate(-50%, -100%) translate3d(${clampedX.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
       });
     }
 
