@@ -85,19 +85,19 @@
   <div id="anatomy-labels-layer" class="fixed inset-0 z-10 pointer-events-none overflow-hidden hidden"></div>
 
   <!-- Top HUD Bar -->
-  <header id="top-hud" style="padding-top: env(safe-area-inset-top);" class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-    <div class="glass-panel rounded-xl px-3.5 py-2 flex flex-wrap items-center gap-3 sm:gap-4 pointer-events-auto">
-      <div class="flex items-center gap-2">
-        <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
-        <span id="hud-case-badge" class="text-xs sm:text-sm font-semibold text-sky-300">เคส: -</span>
+  <header id="top-hud" style="padding-top: env(safe-area-inset-top);" class="fixed top-2 sm:top-3 left-2 right-2 sm:left-3 sm:right-3 z-20 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 pointer-events-none">
+    <div class="glass-panel rounded-xl px-2.5 sm:px-3.5 py-1.5 sm:py-2 flex flex-wrap items-center gap-2 sm:gap-4 pointer-events-auto">
+      <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
+        <span class="inline-block w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+        <span id="hud-case-badge" class="text-[11px] sm:text-sm font-semibold text-sky-300 max-w-[135px] sm:max-w-none truncate">เคส: -</span>
       </div>
       <div class="h-4 w-px bg-slate-700 hidden sm:block"></div>
-      <div id="hud-score" class="text-xs sm:text-sm font-bold text-amber-300">คะแนน: 100</div>
-      <div id="hud-timer" class="text-xs sm:text-sm font-semibold text-cyan-300 tabular-nums">เวลา: 00:00</div>
-      <div id="hud-status" class="text-xs sm:text-sm font-medium text-emerald-300">สถานะ: กำลังผ่าตัด</div>
+      <div id="hud-score" class="text-[11px] sm:text-sm font-bold text-amber-300">คะแนน: 100</div>
+      <div id="hud-timer" class="text-[11px] sm:text-sm font-semibold text-cyan-300 tabular-nums">เวลา: 00:00</div>
+      <div id="hud-status" class="hidden sm:block text-xs sm:text-sm font-medium text-emerald-300">สถานะ: กำลังผ่าตัด</div>
     </div>
 
-    <div class="glass-panel rounded-xl px-3 py-1.5 flex flex-wrap items-center gap-2 pointer-events-auto">
+    <div class="glass-panel rounded-xl px-2 sm:px-3 py-1.5 flex flex-wrap items-center gap-1.5 sm:gap-2 pointer-events-auto">
       <div id="hud-hover" class="hidden md:block text-xs text-slate-300 pr-2 border-r border-slate-700/80">
         เป้าหมาย: -
       </div>
@@ -105,55 +105,65 @@
         id="btn-toggle-demo"
         type="button"
         title="เปิด/หยุดการสาธิตอัตโนมัติ"
-        class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer bg-emerald-700/85 hover:bg-emerald-600 border-emerald-400/40 text-white"
+        class="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold border transition cursor-pointer bg-emerald-700/85 hover:bg-emerald-600 border-emerald-400/40 text-white"
       >
         ▶ ดูสาธิต
       </button>
-      <button
-        id="btn-toggle-view"
-        type="button"
-        title="สลับมุมมองระหว่างตำรากับกล้องส่อง Laparoscope"
-        class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer bg-indigo-700/85 hover:bg-indigo-600 border-indigo-400/40 text-white"
-      >
-        มุมมอง: ตำรา
-      </button>
-      <button
-        id="btn-toggle-mode"
-        type="button"
-        title="สลับระหว่างโหมดเรียนรู้และโหมดสอบ"
-        class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer bg-sky-700/85 hover:bg-sky-600 border-sky-400/40 text-white"
-      >
-        โหมด: เรียนรู้
-      </button>
-      <button
-        id="btn-open-guide"
-        type="button"
-        title="เปิดคู่มือและหลักการผ่าตัด (H)"
-        class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-600/85 hover:bg-amber-500 text-white border border-amber-400/40 transition cursor-pointer"
-      >
-        คู่มือ [H]
-      </button>
-      <button
-        id="btn-reset-cam"
-        type="button"
-        title="รีเซ็ตมุมกล้อง (R)"
-        class="hidden sm:inline-flex px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-600/50 transition cursor-pointer"
-      >
-        มุมกล้อง [R]
-      </button>
-      <button
-        id="btn-mute-audio"
-        type="button"
-        class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer bg-emerald-700/80 hover:bg-emerald-600 border-emerald-400/40 text-white"
-      >
-        เสียง: เปิด
-      </button>
+      <div id="top-hud-secondary" class="hidden sm:flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <button
+          id="btn-toggle-view"
+          type="button"
+          title="สลับมุมมองระหว่างตำรากับกล้องส่อง Laparoscope"
+          class="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold border transition cursor-pointer bg-indigo-700/85 hover:bg-indigo-600 border-indigo-400/40 text-white"
+        >
+          มุมมอง: ตำรา
+        </button>
+        <button
+          id="btn-toggle-mode"
+          type="button"
+          title="สลับระหว่างโหมดเรียนรู้และโหมดสอบ"
+          class="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold border transition cursor-pointer bg-sky-700/85 hover:bg-sky-600 border-sky-400/40 text-white"
+        >
+          โหมด: เรียนรู้
+        </button>
+        <button
+          id="btn-open-guide"
+          type="button"
+          title="เปิดคู่มือและหลักการผ่าตัด (H)"
+          class="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold bg-amber-600/85 hover:bg-amber-500 text-white border border-amber-400/40 transition cursor-pointer"
+        >
+          คู่มือ [H]
+        </button>
+        <button
+          id="btn-reset-cam"
+          type="button"
+          title="รีเซ็ตมุมกล้อง (R)"
+          class="hidden sm:inline-flex px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-600/50 transition cursor-pointer"
+        >
+          มุมกล้อง [R]
+        </button>
+        <button
+          id="btn-mute-audio"
+          type="button"
+          class="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold border transition cursor-pointer bg-emerald-700/80 hover:bg-emerald-600 border-emerald-400/40 text-white"
+        >
+          เสียง: เปิด
+        </button>
+      </div>
       <button
         id="btn-open-pause"
         type="button"
-        class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-600/85 hover:bg-sky-500 border border-sky-400/40 text-white transition cursor-pointer"
+        class="px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold bg-sky-600/85 hover:bg-sky-500 border border-sky-400/40 text-white transition cursor-pointer"
       >
         พักเกม [Esc]
+      </button>
+      <button
+        id="btn-mobile-menu"
+        type="button"
+        title="แสดง/ซ่อนเมนูเพิ่มเติม"
+        class="sm:hidden px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-800/90 hover:bg-slate-700 text-slate-100 border border-slate-600/50 transition cursor-pointer"
+      >
+        ☰ เมนู
       </button>
     </div>
   </header>
@@ -2821,6 +2831,18 @@
       document.getElementById('guide-modal').classList.add('hidden');
     });
 
+    const mobileMenuBtn = document.getElementById('btn-mobile-menu');
+    const secondaryHudEl = document.getElementById('top-hud-secondary');
+    if (mobileMenuBtn && secondaryHudEl) {
+      mobileMenuBtn.addEventListener('click', () => {
+        const isHidden = secondaryHudEl.classList.contains('hidden');
+        secondaryHudEl.classList.toggle('hidden', !isHidden);
+        secondaryHudEl.classList.toggle('flex', isHidden);
+        mobileMenuBtn.textContent = isHidden ? '✕ ปิด' : '☰ เมนู';
+        requestAnimationFrame(syncResponsiveHudOffsets);
+      });
+    }
+
     let userToggledCoach = false;
     let isCoachCollapsed = window.innerWidth < 768 || window.innerHeight < 680;
     function applyCoachCollapsedState() {
@@ -3587,8 +3609,8 @@
         getText: () => '⚠️ Common Bile Duct (ห้ามตัด!)',
         getWorldPos: (out) => {
           commonBileDuct.mesh.getWorldPosition(out);
-          out.x += 0.28;
-          out.y -= 0.14;
+          out.x += 0.24;
+          out.y -= 0.44;
         }
       },
       {
