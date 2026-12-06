@@ -64,6 +64,17 @@
       box-shadow: inset 0 0 90px rgba(0, 0, 0, 0.85);
     }
 
+    .blood-vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 3;
+      background:
+        radial-gradient(circle at center, transparent 48%, rgba(153, 27, 27, 0.28) 76%, rgba(127, 29, 29, 0.72) 100%);
+      box-shadow: inset 0 0 110px rgba(185, 28, 28, 0.65);
+      transition: opacity 0.22s ease-out;
+    }
+
     .custom-scroll::-webkit-scrollbar {
       width: 6px;
     }
@@ -81,6 +92,7 @@
   <!-- 3D Viewport Container -->
   <div id="canvas-container"></div>
   <div id="lap-vignette" class="lap-vignette transition-opacity duration-300" style="opacity: 0.12;"></div>
+  <div id="blood-vignette" class="blood-vignette" style="opacity: 0;"></div>
   <!-- 3D Pinned Anatomy Labels Layer -->
   <div id="anatomy-labels-layer" class="fixed inset-0 z-10 pointer-events-none overflow-hidden hidden"></div>
 
@@ -94,6 +106,7 @@
       <div class="h-4 w-px bg-slate-700 hidden sm:block"></div>
       <div id="hud-score" class="text-[11px] sm:text-sm font-bold text-amber-300">คะแนน: 100</div>
       <div id="hud-timer" class="text-[11px] sm:text-sm font-semibold text-cyan-300 tabular-nums">เวลา: 00:00</div>
+      <div id="hud-ebl" class="text-[11px] sm:text-sm font-semibold text-slate-300 tabular-nums px-2 py-0.5 rounded-md bg-slate-800/70 border border-slate-600/40">เลือดออก: 0 mL</div>
       <div id="hud-status" class="hidden sm:block text-xs sm:text-sm font-medium text-emerald-300">สถานะ: กำลังผ่าตัด</div>
     </div>
 
@@ -624,6 +637,11 @@
         hasDenseAdhesions: false,
         requiredAdhesionClearance: 0,
         pullResistanceMultiplier: 1.0,
+        bleedSeverity: 'mild',
+        eblRatePerSec: 3,
+        bleedLabel: 'เลือดซึมเล็กน้อย (Capillary Ooze)',
+        gbInitialPos: new THREE.Vector3(-0.82, -0.18, 0.14),
+        rhaOriginPos: new THREE.Vector3(0.34, 0.30, -0.01),
         cysticDuctPos: new THREE.Vector3(-0.05, 0.00, 0.08),
         cysticDuctRotZ: -1.49,
         cysticDuctScaleY: 1.0,
@@ -653,6 +671,11 @@
         hasDenseAdhesions: true,
         requiredAdhesionClearance: 0.8,
         pullResistanceMultiplier: 0.72,
+        bleedSeverity: 'moderate',
+        eblRatePerSec: 8,
+        bleedLabel: 'เลือดออกจากพังผืดอักเสบ (Inflammatory Ooze)',
+        gbInitialPos: new THREE.Vector3(-0.82, -0.18, 0.14),
+        rhaOriginPos: new THREE.Vector3(0.35, 0.29, -0.01),
         cysticDuctPos: new THREE.Vector3(-0.04, -0.01, 0.09),
         cysticDuctRotZ: -1.46,
         cysticDuctScaleY: 0.95,
@@ -682,6 +705,11 @@
         hasDenseAdhesions: false,
         requiredAdhesionClearance: 0,
         pullResistanceMultiplier: 0.85,
+        bleedSeverity: 'severe',
+        eblRatePerSec: 16,
+        bleedLabel: 'เลือดออกแรงจากหลอดเลือดแปรผัน (Pulsatile Bleeding)',
+        gbInitialPos: new THREE.Vector3(-0.68, -0.14, 0.14),
+        rhaOriginPos: new THREE.Vector3(0.26, 0.26, 0.00),
         cysticDuctPos: new THREE.Vector3(0.05, -0.01, 0.08),
         cysticDuctRotZ: -1.42,
         cysticDuctScaleY: 0.68,
@@ -1118,12 +1146,16 @@
       roughness: 0.34,
       clearcoat: 0.7
     });
+    const hepaticDuctsGroup = new THREE.Group();
+    hepaticDuctsGroup.position.set(0.24, 0.56, 0.05);
+    breathingOrganGroup.add(hepaticDuctsGroup);
+
     const leftHepaticDuct = new THREE.Mesh(
       new THREE.TubeGeometry(
         new THREE.CatmullRomCurve3([
-          new THREE.Vector3(0.24, 0.56, 0.05),
-          new THREE.Vector3(0.06, 0.72, 0.04),
-          new THREE.Vector3(-0.18, 0.88, 0.02)
+          new THREE.Vector3(0, 0, 0),
+          new THREE.Vector3(-0.18, 0.16, -0.01),
+          new THREE.Vector3(-0.42, 0.32, -0.03)
         ]),
         16, 0.062, 14, false
       ),
@@ -1132,16 +1164,17 @@
     const rightHepaticDuct = new THREE.Mesh(
       new THREE.TubeGeometry(
         new THREE.CatmullRomCurve3([
-          new THREE.Vector3(0.24, 0.56, 0.05),
-          new THREE.Vector3(0.30, 0.82, 0.04),
-          new THREE.Vector3(0.36, 1.08, 0.02)
+          new THREE.Vector3(0, 0, 0),
+          new THREE.Vector3(0.06, 0.26, -0.01),
+          new THREE.Vector3(0.12, 0.52, -0.03)
         ]),
         16, 0.064, 14, false
       ),
       hepaticDuctMat
     );
-    breathingOrganGroup.add(leftHepaticDuct, rightHepaticDuct);
+    hepaticDuctsGroup.add(leftHepaticDuct, rightHepaticDuct);
 
+    const hepaticArteryMat = new THREE.MeshPhysicalMaterial({ color: '#9f1239', roughness: 0.32, clearcoat: 0.7 });
     const hepaticArteryMesh = new THREE.Mesh(
       new THREE.TubeGeometry(
         new THREE.CatmullRomCurve3([
@@ -1152,9 +1185,33 @@
         ]),
         20, 0.052, 14, false
       ),
-      new THREE.MeshPhysicalMaterial({ color: '#881337', roughness: 0.32, clearcoat: 0.7 })
+      hepaticArteryMat
     );
     breathingOrganGroup.add(hepaticArteryMesh);
+
+    function createRightHepaticArteryGeo(rhaOrigin = new THREE.Vector3(0.34, 0.30, -0.01)) {
+      const rhaCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.60, 0.34, -0.04),
+        new THREE.Vector3(0.46, 0.32, -0.03),
+        rhaOrigin.clone(),
+        new THREE.Vector3(rhaOrigin.x - 0.16, rhaOrigin.y + 0.22, -0.04),
+        new THREE.Vector3(rhaOrigin.x - 0.28, rhaOrigin.y + 0.46, -0.07)
+      ]);
+      return new THREE.TubeGeometry(rhaCurve, 22, 0.044, 14, false);
+    }
+
+    const rightHepaticArteryMesh = new THREE.Mesh(
+      createRightHepaticArteryGeo(),
+      hepaticArteryMat
+    );
+    breathingOrganGroup.add(rightHepaticArteryMesh);
+
+    function updateRightHepaticArteryGeometry(rhaOrigin) {
+      if (rightHepaticArteryMesh.geometry) {
+        rightHepaticArteryMesh.geometry.dispose();
+      }
+      rightHepaticArteryMesh.geometry = createRightHepaticArteryGeo(rhaOrigin);
+    }
 
     // Calot's Triangle Fibrofatty Tissue Overlay
     const calotsZoneGroup = new THREE.Group();
@@ -1284,6 +1341,10 @@
     const specimenBagTargetPos = new THREE.Vector3(-0.92, 0.56, 0.55);
 
     // Organic Curved Biliary Structures Helper
+    const _syncDirVec = new THREE.Vector3();
+    const _syncUpVec = new THREE.Vector3(0, 1, 0);
+    const _syncMidVec = new THREE.Vector3();
+
     function createBiliaryStructure(config) {
       const group = new THREE.Group();
       group.position.copy(config.position);
@@ -1335,14 +1396,30 @@
 
       const stumpGroup = new THREE.Group();
       stumpGroup.visible = false;
-      const stumpHeight = config.length * 0.28;
-      const stumpGeo = new THREE.CylinderGeometry(config.radius, config.radius, stumpHeight, 16);
-      const stumpNeg = new THREE.Mesh(stumpGeo, mat);
-      stumpNeg.position.set(0, -config.length * 0.34, 0);
-      const stumpPos = new THREE.Mesh(stumpGeo, mat);
-      stumpPos.position.set(0, config.length * 0.34, 0);
-      stumpGroup.add(stumpNeg, stumpPos);
       group.add(stumpGroup);
+
+      function clearStumpMeshes() {
+        while (stumpGroup.children.length > 0) {
+          const child = stumpGroup.children[0];
+          stumpGroup.remove(child);
+          if (child.geometry) child.geometry.dispose();
+        }
+      }
+
+      function buildCurvedStumpSegment(tStart, tEnd) {
+        const segPts = [];
+        const steps = 10;
+        for (let i = 0; i <= steps; i++) {
+          const t = THREE.MathUtils.lerp(tStart, tEnd, i / steps);
+          segPts.push(curve.getPointAt(t));
+        }
+        const subCurve = new THREE.CatmullRomCurve3(segPts);
+        const segGeo = new THREE.TubeGeometry(subCurve, 12, config.radius, 16, false);
+        const segMesh = new THREE.Mesh(segGeo, mat);
+        segMesh.castShadow = true;
+        segMesh.receiveShadow = true;
+        return segMesh;
+      }
 
       return {
         id: config.id,
@@ -1359,6 +1436,11 @@
         basePos: config.position.clone(),
         baseRotZ: config.rotZ || 0,
         baseScaleY: 1.0,
+        length: config.length,
+        radius: config.radius,
+        curve,
+        clipRecords: [],
+        hasDynamicEndpoints: Boolean(config.hasDynamicEndpoints),
         group,
         mesh,
         hitMesh,
@@ -1382,6 +1464,22 @@
           }
         },
 
+        syncEndpoints(startLocalPos, endLocalPos) {
+          _syncDirVec.subVectors(endLocalPos, startLocalPos);
+          const dist = Math.max(0.18, _syncDirVec.length());
+          _syncMidVec.addVectors(startLocalPos, endLocalPos).multiplyScalar(0.5);
+          this.group.position.copy(_syncMidVec);
+          _syncDirVec.normalize();
+          this.group.quaternion.setFromUnitVectors(_syncUpVec, _syncDirVec);
+          const sy = dist / this.length;
+          this.group.scale.set(1, sy, 1);
+
+          const invSy = 1 / Math.max(0.35, sy);
+          for (let i = 0; i < this.clipRecords.length; i++) {
+            this.clipRecords[i].clipGroup.scale.set(1, invSy, 1);
+          }
+        },
+
         canBeClipped() {
           return this.mesh.visible && !this.isCut && !this.isDamaged && this.currentClips < this.requiredClips;
         },
@@ -1390,24 +1488,58 @@
           if (!this.canBeClipped()) return;
           this.currentClips++;
 
+          let t = this.currentClips === 1 ? 0.34 : 0.66;
+          if (worldHitPoint) {
+            this.group.updateWorldMatrix(true, false);
+            const localHit = this.group.worldToLocal(worldHitPoint.clone());
+            let bestT = t;
+            let bestDistSq = Infinity;
+            const samples = 40;
+            for (let i = 0; i <= samples; i++) {
+              const candT = THREE.MathUtils.lerp(0.22, 0.78, i / samples);
+              const pt = this.curve.getPointAt(candT);
+              const dSq = pt.distanceToSquared(localHit);
+              if (dSq < bestDistSq) {
+                bestDistSq = dSq;
+                bestT = candT;
+              }
+            }
+            t = bestT;
+          }
+
+          if (this.clipRecords.length > 0) {
+            const prevT = this.clipRecords[this.clipRecords.length - 1].t;
+            if (Math.abs(t - prevT) < 0.20) {
+              t = prevT < 0.5 ? Math.min(0.76, prevT + 0.28) : Math.max(0.24, prevT - 0.28);
+            }
+          }
+
           const clipGroup = new THREE.Group();
           const clipMat = new THREE.MeshStandardMaterial({
             color: '#e2e8f0',
             metalness: 0.92,
             roughness: 0.16
           });
-          const armA = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.024, 0.026), clipMat);
-          armA.position.set(0, 0, 0.032);
-          const armB = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.024, 0.026), clipMat);
-          armB.position.set(0, 0, -0.032);
-          const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.024, 0.090), clipMat);
-          bridge.position.set(-0.072, 0, 0);
+          const halfGap = this.radius * 0.92;
+          const armLen = this.radius * 2.55;
+          const armThick = Math.max(0.018, this.radius * 0.34);
+
+          const armA = new THREE.Mesh(new THREE.BoxGeometry(armLen, armThick, armThick), clipMat);
+          armA.position.set(0, 0, halfGap);
+          const armB = new THREE.Mesh(new THREE.BoxGeometry(armLen, armThick, armThick), clipMat);
+          armB.position.set(0, 0, -halfGap);
+          const bridge = new THREE.Mesh(new THREE.BoxGeometry(armThick * 1.15, armThick, halfGap * 2 + armThick), clipMat);
+          bridge.position.set(-armLen * 0.48, 0, 0);
           clipGroup.add(armA, armB, bridge);
 
-          const clipY = this.currentClips === 1 ? -0.14 : 0.14;
-          clipGroup.position.set(0, clipY, 0);
-          clipGroup.rotation.z = 0.08 * (this.currentClips % 2 === 0 ? -1 : 1);
+          const clipPos = this.curve.getPointAt(t);
+          const tangent = this.curve.getTangentAt(t).normalize();
+          clipGroup.position.copy(clipPos);
+          clipGroup.quaternion.setFromUnitVectors(_syncUpVec, tangent);
+          clipGroup.scale.set(1, 1 / Math.max(0.35, this.group.scale.y), 1);
+
           this.clipsGroup.add(clipGroup);
+          this.clipRecords.push({ clipGroup, t });
         },
 
         tryCut() {
@@ -1439,6 +1571,16 @@
           this.isCut = true;
           this.mesh.visible = false;
           if (this.hitMesh) this.hitMesh.visible = false;
+
+          clearStumpMeshes();
+          const ts = this.clipRecords.map((r) => r.t).sort((a, b) => a - b);
+          const tLow = ts.length >= 2 ? ts[0] : 0.34;
+          const tHigh = ts.length >= 2 ? ts[ts.length - 1] : 0.66;
+          const proxEnd = THREE.MathUtils.clamp(tLow + 0.04, 0.18, 0.45);
+          const distStart = THREE.MathUtils.clamp(tHigh - 0.04, 0.55, 0.82);
+
+          stumpGroup.add(buildCurvedStumpSegment(0.0, proxEnd));
+          stumpGroup.add(buildCurvedStumpSegment(distStart, 1.0));
           this.stumpGroup.visible = true;
           return {
             ok: true,
@@ -1454,14 +1596,16 @@
           this.isHighlighted = false;
           this.mesh.visible = true;
           if (this.hitMesh) this.hitMesh.visible = true;
+          clearStumpMeshes();
           this.stumpGroup.visible = false;
           this.mat.color.copy(this.normalColor);
           this.mat.emissive.set('#000000');
           this.mat.emissiveIntensity = 0;
           this.group.position.copy(this.basePos);
-          this.group.rotation.z = this.baseRotZ;
+          this.group.quaternion.setFromEuler(new THREE.Euler(0, 0, this.baseRotZ));
           this.group.scale.set(1, this.baseScaleY, 1);
 
+          this.clipRecords.length = 0;
           while (this.clipsGroup.children.length > 0) {
             const child = this.clipsGroup.children[0];
             this.clipsGroup.remove(child);
@@ -1482,6 +1626,13 @@
       length: 0.72,
       position: new THREE.Vector3(-0.05, 0.00, 0.08),
       rotZ: -1.49,
+      hasDynamicEndpoints: true,
+      curvePoints: [
+        new THREE.Vector3(0, -0.36, 0),
+        new THREE.Vector3(0.025, -0.11, 0.018),
+        new THREE.Vector3(-0.02, 0.13, -0.014),
+        new THREE.Vector3(0, 0.36, 0)
+      ],
       requiredClips: 2
     });
 
@@ -1497,6 +1648,13 @@
       length: 0.84,
       position: new THREE.Vector3(0.08, 0.28, 0.03),
       rotZ: -1.32,
+      hasDynamicEndpoints: true,
+      curvePoints: [
+        new THREE.Vector3(0, -0.42, 0),
+        new THREE.Vector3(0.02, -0.14, 0.015),
+        new THREE.Vector3(-0.02, 0.16, -0.012),
+        new THREE.Vector3(0, 0.42, 0)
+      ],
       requiredClips: 2
     });
 
@@ -1516,6 +1674,25 @@
     });
 
     const allBiliaryStructures = [cysticDuct, cysticArtery, commonBileDuct];
+
+    const _gbNeckAnchor = new THREE.Vector3();
+    const _gbArteryAnchor = new THREE.Vector3();
+    const _cbdJunctionAnchor = new THREE.Vector3();
+
+    function syncConnectedVessels() {
+      const cfg = getActiveCase();
+      if (!cfg) return;
+      _gbNeckAnchor.copy(gallbladderGroup.position).add(new THREE.Vector3(0.41, 0.11, -0.02));
+      _gbArteryAnchor.copy(gallbladderGroup.position).add(new THREE.Vector3(0.34, 0.15, -0.04));
+      _cbdJunctionAnchor.copy(commonBileDuct.group.position).add(new THREE.Vector3(-0.01, 0.02, 0.01));
+
+      if (!cysticDuct.isCut && !cysticDuct.isDamaged) {
+        cysticDuct.syncEndpoints(_gbNeckAnchor, _cbdJunctionAnchor);
+      }
+      if (!cysticArtery.isCut && !cysticArtery.isDamaged) {
+        cysticArtery.syncEndpoints(_gbArteryAnchor, cfg.rhaOriginPos);
+      }
+    }
 
     const raycastTargets = [
       gallbladderBodyMesh,
@@ -1699,10 +1876,49 @@
 
     // 3D Complication Particle Effects (Bleeding & Bile Leak)
     const activeComplicationEffects = [];
+    const BLEED_SEVERITY_PRESETS = {
+      mild: {
+        particleCount: 32,
+        color: '#991b1b',
+        size: 0.052,
+        spread: 0.55,
+        upVel: 0.35,
+        gravity: 1.15,
+        poolMaxRadius: 0.22,
+        poolColor: '#7f1d1d',
+        pulse: false,
+        eblRate: 3
+      },
+      moderate: {
+        particleCount: 56,
+        color: '#b91c1c',
+        size: 0.062,
+        spread: 0.85,
+        upVel: 0.65,
+        gravity: 1.45,
+        poolMaxRadius: 0.36,
+        poolColor: '#991b1b',
+        pulse: false,
+        eblRate: 8
+      },
+      severe: {
+        particleCount: 85,
+        color: '#ef4444',
+        size: 0.072,
+        spread: 1.15,
+        upVel: 1.05,
+        gravity: 1.85,
+        poolMaxRadius: 0.52,
+        poolColor: '#b91c1c',
+        pulse: true,
+        eblRate: 16
+      }
+    };
 
-    function spawnComplicationEffect(type, worldPos) {
+    function spawnComplicationEffect(type, worldPos, severity = 'moderate') {
       const isBleeding = type === 'Bleeding';
-      const particleCount = 42;
+      const preset = isBleeding ? (BLEED_SEVERITY_PRESETS[severity] || BLEED_SEVERITY_PRESETS.moderate) : null;
+      const particleCount = isBleeding ? preset.particleCount : 42;
       const positions = new Float32Array(particleCount * 3);
       const velocities = [];
 
@@ -1711,9 +1927,9 @@
         positions[i * 3 + 1] = 0;
         positions[i * 3 + 2] = 0;
         velocities.push(new THREE.Vector3(
-          (Math.random() - 0.5) * (isBleeding ? 0.9 : 0.45),
-          (Math.random() * 0.6 + 0.15) * (isBleeding ? 1.0 : 0.45),
-          (Math.random() - 0.5) * (isBleeding ? 0.9 : 0.45)
+          (Math.random() - 0.5) * (isBleeding ? preset.spread : 0.45),
+          (Math.random() * 0.6 + 0.15) * (isBleeding ? preset.upVel : 0.45),
+          (Math.random() - 0.5) * (isBleeding ? preset.spread : 0.45)
         ));
       }
 
@@ -1721,8 +1937,8 @@
       geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
 
       const mat = new THREE.PointsMaterial({
-        color: isBleeding ? '#dc2626' : '#eab308',
-        size: isBleeding ? 0.055 : 0.065,
+        color: isBleeding ? preset.color : '#eab308',
+        size: isBleeding ? preset.size : 0.065,
         transparent: true,
         opacity: isBleeding ? 0.92 : 0.72
       });
@@ -1731,18 +1947,68 @@
       points.position.copy(worldPos);
       scene.add(points);
 
-      activeComplicationEffects.push({ type, points, velocities, age: 0 });
+      let poolMesh = null;
+      if (isBleeding) {
+        const poolGeo = new THREE.CircleGeometry(1, 24);
+        const poolMat = new THREE.MeshPhysicalMaterial({
+          color: preset.poolColor,
+          roughness: 0.14,
+          metalness: 0.05,
+          clearcoat: 0.95,
+          clearcoatRoughness: 0.06,
+          transparent: true,
+          opacity: 0.84,
+          depthWrite: false
+        });
+        poolMesh = new THREE.Mesh(poolGeo, poolMat);
+        poolMesh.rotation.x = -Math.PI / 2;
+        poolMesh.position.set(worldPos.x, worldPos.y - 0.14, worldPos.z);
+        poolMesh.scale.set(0.04, 0.04, 0.04);
+        scene.add(poolMesh);
+      }
+
+      activeComplicationEffects.push({
+        type,
+        severity: isBleeding ? severity : 'bile',
+        preset,
+        points,
+        poolMesh,
+        velocities,
+        age: 0
+      });
     }
 
-    function suctionEffectsAtPoint(worldPoint, radius = 1.1) {
+    function removeEffectAt(index) {
+      const eff = activeComplicationEffects[index];
+      scene.remove(eff.points);
+      eff.points.geometry.dispose();
+      eff.points.material.dispose();
+      if (eff.poolMesh) {
+        scene.remove(eff.poolMesh);
+        eff.poolMesh.geometry.dispose();
+        eff.poolMesh.material.dispose();
+      }
+      activeComplicationEffects.splice(index, 1);
+    }
+
+    function suctionEffectsAtPoint(worldPoint, radius = 1.45) {
       let cleared = 0;
       for (let i = activeComplicationEffects.length - 1; i >= 0; i--) {
         const eff = activeComplicationEffects[i];
         if (eff.points.position.distanceTo(worldPoint) <= radius) {
-          scene.remove(eff.points);
-          eff.points.geometry.dispose();
-          eff.points.material.dispose();
-          activeComplicationEffects.splice(i, 1);
+          removeEffectAt(i);
+          cleared++;
+        }
+      }
+      return cleared;
+    }
+
+    function suctionEffectsNearRay(ray, maxDist = 1.45) {
+      let cleared = 0;
+      for (let i = activeComplicationEffects.length - 1; i >= 0; i--) {
+        const eff = activeComplicationEffects[i];
+        if (ray.distanceToPoint(eff.points.position) <= maxDist) {
+          removeEffectAt(i);
           cleared++;
         }
       }
@@ -1751,12 +2017,10 @@
 
     function clearAllComplicationEffects() {
       for (let i = activeComplicationEffects.length - 1; i >= 0; i--) {
-        const eff = activeComplicationEffects[i];
-        scene.remove(eff.points);
-        eff.points.geometry.dispose();
-        eff.points.material.dispose();
+        removeEffectAt(i);
       }
-      activeComplicationEffects.length = 0;
+      const bloodVignetteEl = document.getElementById('blood-vignette');
+      if (bloodVignetteEl) bloodVignetteEl.style.opacity = '0';
     }
 
     // =========================================================================
@@ -1776,6 +2040,8 @@
       startingScore: 100,
       currentScore: 100,
       complicationCount: 0,
+      estimatedBloodLossMl: 0,
+      levelBleedTriggers: { adhesion: false, exposure: false, detach: false },
       exposureProgress: 0,
       requiredExposure: 0.8,
       adhesionClearProgress: 0,
@@ -1891,6 +2157,9 @@
 
       if (gameState.complicationCount === 0 && gameState.currentScore >= gameState.startingScore) {
         tips.push('• เปิดมุมมอง Calot\'s Triangle หนีบคลิปครบ และตัดแยกโครงสร้างได้อย่างแม่นยำ');
+        if (gameState.estimatedBloodLossMl > 0) {
+          tips.push(`• ปริมาณเลือดออกสะสม (EBL): ${Math.round(gameState.estimatedBloodLossMl)} mL (ควบคุมได้ดี)`);
+        }
         tips.push('• สามารถขยับไปฝึกเคสที่มีพังผืดหนาหรือกายวิภาคแปรผันในระดับถัดไปได้');
         return {
           grade: 'Grade A',
@@ -1901,6 +2170,9 @@
 
       if (gameState.complicationCount <= 1 && gameState.currentScore >= Math.round(gameState.startingScore * 0.75)) {
         tips.push('• ภาพรวมปลอดภัย ควรทบทวนจุดเตือนเล็กน้อยเพื่อลดความเสี่ยงในเคสที่ซับซ้อนขึ้น');
+        if (gameState.estimatedBloodLossMl > 0) {
+          tips.push(`• ปริมาณเลือดออกสะสม (EBL): ${Math.round(gameState.estimatedBloodLossMl)} mL`);
+        }
         if (gameState.debriefNotes.length > 0) {
           tips.push('\nประเด็นที่ตรวจพบในเคสนี้:');
           gameState.debriefNotes.forEach((n) => tips.push(`- ${n}`));
@@ -1913,6 +2185,9 @@
       }
 
       tips.push('• ควรดึงรั้งเปิดมุมมองให้ครบ หนีบคลิปให้ครบก่อนตัด และเลาะออกจากตับตามลำดับ');
+      if (gameState.estimatedBloodLossMl > 0) {
+        tips.push(`• ปริมาณเลือดออกสะสม (EBL): ${Math.round(gameState.estimatedBloodLossMl)} mL — หมั่นใช้ Suction [6] ดูดเลือดทันที`);
+      }
       if (gameState.debriefNotes.length > 0) {
         tips.push('\nประเด็นที่ตรวจพบในเคสนี้:');
         gameState.debriefNotes.forEach((n) => tips.push(`- ${n}`));
@@ -2057,7 +2332,7 @@
       clearAllComplicationEffects();
 
       gallbladderGroup.visible = true;
-      gallbladderGroup.position.copy(gbInitialPos);
+      gallbladderGroup.position.copy(cfg.gbInitialPos || gbInitialPos);
       specimenBagGroup.visible = false;
 
       calotsOverlayMesh.visible = true;
@@ -2078,6 +2353,10 @@
       commonBileDuct.basePos.copy(cfg.commonBileDuctPos);
       commonBileDuct.reset();
 
+      hepaticDuctsGroup.position.copy(cfg.commonBileDuctPos).add(new THREE.Vector3(-0.06, 0.58, 0.0));
+      updateRightHepaticArteryGeometry(cfg.rhaOriginPos);
+      syncConnectedVessels();
+
       denseAdhesionMesh.visible = cfg.hasDenseAdhesions;
       denseAdhesionMesh.scale.set(1.0, 1.0, 1.0);
       gameState.adhesionClearProgress = cfg.hasDenseAdhesions ? 0 : 1;
@@ -2093,6 +2372,8 @@
       gameState.targetTimeSeconds = cfg.targetTimeSeconds;
       gameState.lastEarnedTimeBonus = 0;
       gameState.complicationCount = 0;
+      gameState.estimatedBloodLossMl = 0;
+      gameState.levelBleedTriggers = { adhesion: false, exposure: false, detach: false };
       gameState.elapsedTime = 0;
       gameState.debriefNotes = [];
       gameState.hasSavedResult = false;
@@ -2159,12 +2440,25 @@
 
     function applyExposureDelta(delta) {
       if (delta <= 0) return;
+      const cfg = getActiveCase();
       const wasComplete = isExposureComplete();
       gameState.exposureProgress = THREE.MathUtils.clamp(gameState.exposureProgress + delta, 0, 1);
       const overlayScale = Math.max(0.15, 1 - gameState.exposureProgress * 0.85);
       calotsOverlayMesh.scale.set(overlayScale, overlayScale, overlayScale);
       const fadeRatio = Math.max(0, 1 - gameState.exposureProgress / gameState.requiredExposure);
       calotsOverlayMesh.material.opacity = 0.38 * fadeRatio;
+
+      if (!demoState.active && cfg && cfg.bleedSeverity === 'severe' &&
+          gameState.exposureProgress >= 0.55 && !gameState.levelBleedTriggers.exposure) {
+        gameState.levelBleedTriggers.exposure = true;
+        const bleedPt = new THREE.Vector3();
+        cysticArtery.mesh.getWorldPosition(bleedPt);
+        bleedPt.y += 0.04;
+        spawnComplicationEffect('Bleeding', bleedPt, 'severe');
+        audioManager.playWarningAlert();
+        showAlert('เลือดออกแรงจากหลอดเลือดแปรผันข้างเคียง! ใช้ Suction [6] ดูดเลือดเพื่อมองเห็นตำแหน่งหนีบคลิป', true);
+      }
+
       if (isExposureComplete()) {
         calotsOverlayMesh.visible = false;
       }
@@ -2191,17 +2485,27 @@
         denseAdhesionMesh.visible = false;
       }
       audioManager.playDetachment();
+
+      if (!demoState.active && gameState.adhesionClearProgress >= 0.5 && !gameState.levelBleedTriggers.adhesion) {
+        gameState.levelBleedTriggers.adhesion = true;
+        spawnComplicationEffect('Bleeding', hitPoint, cfg.bleedSeverity || 'moderate');
+        showAlert('มีเลือดซึมจากพังผืดอักเสบ — ใช้ Suction [6] ดูดเลือดเพื่อเปิดทัศนวิสัยได้', true);
+      }
+
       const pct = Math.round(gameState.adhesionClearProgress * 100);
       if (isAdhesionCleared()) {
         autoAdvanceToolIfReady(`เลาะพังผืดสำเร็จ (${pct}%)! สลับเป็น Grasper [1] แล้วลากถุงน้ำดีเปิดมุมมอง`);
-      } else {
+      } else if (!gameState.levelBleedTriggers.adhesion || gameState.adhesionClearProgress < 0.5) {
         showAlert(`กำลังเลาะพังผืดรอบถุงน้ำดี (${pct}%)`, false);
+        refreshHud();
+      } else {
         refreshHud();
       }
       return true;
     }
 
     function detachGallbladderStep(hitPoint) {
+      const cfg = getActiveCase();
       if (isDetachedComplete()) {
         showAlert('เลาะถุงน้ำดีออกจากเตียงตับครบแล้ว เลือก Specimen Bag [5] เพื่อเก็บชิ้นเนื้อ', false);
         return;
@@ -2220,11 +2524,24 @@
       gameState.detachmentProgress = Math.min(1, gameState.detachmentProgress + 0.34);
       audioManager.playDetachment();
       addScore(10);
+
+      if (!demoState.active && cfg && gameState.detachmentProgress >= 0.5 && !gameState.levelBleedTriggers.detach) {
+        gameState.levelBleedTriggers.detach = true;
+        const sev = cfg.bleedSeverity || 'mild';
+        spawnComplicationEffect('Bleeding', hitPoint, sev);
+        const bleedMsg = sev === 'severe'
+          ? 'เลือดออกแรงจากเตียงตับ! แนะนำใช้ Suction [6] ดูดเคลียร์เลือด'
+          : sev === 'moderate'
+            ? 'มีเลือดออกจากเตียงตับที่อักเสบ — ใช้ Suction [6] ดูดทำความสะอาด'
+            : 'มีเลือดซึมเล็กน้อยจากเตียงตับ — ใช้ Suction [6] ดูดทำความสะอาดได้';
+        showAlert(bleedMsg, sev !== 'mild');
+      }
+
       if (isDetachedComplete()) {
         specimenBagGroup.visible = true;
         isHookDragging = false;
         autoAdvanceToolIfReady('เลาะถุงน้ำดีออกจากตับสำเร็จ 100%! สลับเป็น Specimen Bag [5] คลิกเพื่อเก็บชิ้นเนื้อ');
-      } else {
+      } else if (!gameState.levelBleedTriggers.detach || gameState.detachmentProgress < 0.5) {
         showAlert(`กำลังเลาะถุงน้ำดีออกจากตับ (${Math.round(gameState.detachmentProgress * 100)}%) (+10 คะแนน)`, false);
       }
     }
@@ -2386,6 +2703,23 @@
 
       raycaster.setFromCamera(pointerNDC, camera);
       const hits = raycaster.intersectObjects(getVisibleRaycastTargets(), false);
+
+      if (gameState.activeTool === 'Suction') {
+        triggerToolAnimation('Suction');
+        const cleared = hits.length > 0
+          ? suctionEffectsAtPoint(hits[0].point, 1.45)
+          : suctionEffectsNearRay(raycaster.ray, 1.45);
+        if (cleared > 0) {
+          gameState.currentScore += 5;
+          audioManager.playSuction();
+          showAlert(`ดูดของเหลวและเคลียร์ทัศนวิสัยแล้ว (${cleared} จุด) (+5 คะแนน)`, false);
+          refreshHud();
+        } else {
+          showAlert('ไม่พบเลือดหรือน้ำดีรั่วในบริเวณที่ดูด', false);
+        }
+        return;
+      }
+
       if (hits.length === 0) return;
 
       const hit = hits[0];
@@ -2396,9 +2730,10 @@
           const cfg = getActiveCase();
           if (cfg && cfg.hasDenseAdhesions && !isAdhesionCleared()) {
             gameState.complicationCount++;
-            recordDebriefNote('พยายามดึงรั้งถุงน้ำดีขณะที่ยังมีพังผืดหนาปกคลุม');
+            recordDebriefNote('พยายามดึงรั้งถุงน้ำดีขณะที่ยังมีพังผืดหนาปกคลุม จนเกิดเลือดออก');
+            spawnComplicationEffect('Bleeding', hit.point, cfg.bleedSeverity || 'moderate');
             audioManager.playWarningAlert();
-            showAlert('พังผืดยังหนาอยู่ ควรใช้ Hook Cautery [4] เลาะพังผืดออกก่อนดึงรั้ง (-10 คะแนน)', true);
+            showAlert('พังผืดฉีกขาดและมีเลือดออก! ใช้ Hook Cautery [4] เลาะพังผืด และ Suction [6] ดูดเลือด (-10 คะแนน)', true);
             addScore(-10);
             isDraggingGb = false;
             return;
@@ -2406,20 +2741,6 @@
           isDraggingGb = true;
           triggerToolAnimation('Grasper');
           applyExposureDelta(0.08);
-        }
-        return;
-      }
-
-      if (gameState.activeTool === 'Suction') {
-        triggerToolAnimation('Suction');
-        const cleared = suctionEffectsAtPoint(hit.point, 1.15);
-        if (cleared > 0) {
-          gameState.currentScore += 5;
-          audioManager.playSuction();
-          showAlert(`ดูดของเหลวและเคลียร์ทัศนวิสัยแล้ว (${cleared} จุด) (+5 คะแนน)`, false);
-          refreshHud();
-        } else {
-          showAlert('ไม่พบเลือดหรือน้ำดีรั่วในบริเวณที่ดูด', false);
         }
         return;
       }
@@ -2435,6 +2756,20 @@
 
         if (hitObj === gallbladderBodyMesh) {
           detachGallbladderStep(hit.point);
+          return;
+        }
+
+        const cauteryStruct = findStructureByObject(hitObj);
+        if (cauteryStruct) {
+          const cfg = getActiveCase();
+          const sev = cauteryStruct.id === 'cystic_artery' ? 'severe' : ((cfg && cfg.bleedSeverity) || 'moderate');
+          gameState.complicationCount++;
+          recordDebriefNote(`ใช้ Hook Cautery สัมผัส ${cauteryStruct.structureName} โดยตรงจนเกิดการบาดเจ็บ`);
+          spawnComplicationEffect(cauteryStruct.leakTypeOnDamage, hit.point, sev);
+          audioManager.playWarningAlert();
+          showAlert(`อันตราย! จี้โดน ${cauteryStruct.structureName} เกิดการรั่วไหล/เลือดออก (-15 คะแนน)`, true);
+          addScore(-15);
+          isHookDragging = false;
         }
         return;
       }
@@ -2536,9 +2871,11 @@
             showAlert(`${res.message} (+25 คะแนน)`, false);
           }
         } else if (res.isCritical) {
+          const cfg = getActiveCase();
+          const sev = matchedStruct.id === 'cystic_artery' ? 'severe' : ((cfg && cfg.bleedSeverity) || 'moderate');
           gameState.complicationCount++;
           recordDebriefNote(res.message);
-          spawnComplicationEffect(matchedStruct.leakTypeOnDamage, hit.point);
+          spawnComplicationEffect(matchedStruct.leakTypeOnDamage, hit.point, sev);
           const penalty = matchedStruct.role === 'Danger' ? 100 : 40;
           showAlert(`ภาวะแทรกซ้อน! ${res.message} (-${penalty} คะแนน)`, true);
           gameState.currentScore = Math.max(0, gameState.currentScore - penalty);
@@ -3260,10 +3597,12 @@
         ? `พังผืดหนา: ต้องเลาะอย่างน้อย ${Math.round(cfg.requiredAdhesionClearance * 100)}% ก่อนดึงรั้งเปิดมุมมอง`
         : 'พังผืดบาง: เปิดมุมมองได้ตามปกติ';
       const clipText = `จำนวนคลิปต่อเป้าหมาย: ${cfg.requiredClipsPerTarget} ตัว | คะแนนเริ่ม: ${cfg.startingScore} | เป้าหมายเวลา: ${cfg.targetTimeSeconds}s`;
+      const bleedText = `ความเสี่ยงเลือดออก: ${cfg.bleedLabel || 'ปกติ'}`;
 
       document.getElementById('briefing-risk-text').innerHTML = `
         <div>• ${adhesionText}</div>
         <div>• ${clipText}</div>
+        <div>• ${bleedText}</div>
       `;
 
       const bestRecEl = document.getElementById('briefing-best-record');
@@ -3462,6 +3801,14 @@
       document.getElementById('hud-case-badge').textContent = `เคส: ${cfg.caseTitle}`;
       document.getElementById('hud-score').textContent = `คะแนน: ${gameState.currentScore}`;
       document.getElementById('hud-timer').textContent = `เวลา: ${formatTime(gameState.elapsedTime)}`;
+      const eblEl = document.getElementById('hud-ebl');
+      if (eblEl) {
+        const hasBleed = activeComplicationEffects.some((e) => e.type === 'Bleeding');
+        eblEl.textContent = `เลือดออก: ${Math.round(gameState.estimatedBloodLossMl)} mL`;
+        eblEl.className = hasBleed
+          ? 'text-[11px] sm:text-sm font-bold text-rose-200 tabular-nums px-2 py-0.5 rounded-md bg-rose-900/80 border border-rose-400/70 animate-pulse'
+          : 'text-[11px] sm:text-sm font-semibold text-slate-300 tabular-nums px-2 py-0.5 rounded-md bg-slate-800/70 border border-slate-600/40';
+      }
       document.getElementById('hud-status').textContent = `สถานะ: ${getThaiStateText(gameState.procedureState)}`;
       document.getElementById('action-hint-bar').textContent = buildActionHint();
       updateToolbarClasses();
@@ -3749,7 +4096,8 @@
         camera.position.copy(cameraRig.pivot).add(camOffset);
         camera.lookAt(cameraRig.pivot);
 
-        const desiredGbPos = gbInitialPos.clone();
+        const caseGbBase = (getActiveCase() && getActiveCase().gbInitialPos) || gbInitialPos;
+        const desiredGbPos = caseGbBase.clone();
         if (gameState.exposureProgress > 0) {
           desiredGbPos.add(new THREE.Vector3(-0.22, 0.24, 0.08).multiplyScalar(gameState.exposureProgress));
         }
@@ -3760,6 +4108,7 @@
           desiredGbPos.lerp(specimenBagTargetPos, gameState.baggingProgress);
         }
         gallbladderGroup.position.lerp(desiredGbPos, lerpAlpha);
+        syncConnectedVessels();
 
         let targetToolPos;
         if (demoState.active) {
@@ -3846,29 +4195,79 @@
           eff.pts.material.opacity = 1 - eff.age / eff.maxAge;
         }
 
+        const arterialPulse = Math.pow(Math.max(0, Math.sin(simClock * 6.8)), 3);
+        let activeBleedRateSum = 0;
+        let maxBleedSeverityRank = 0;
+
         for (let i = 0; i < activeComplicationEffects.length; i++) {
           const eff = activeComplicationEffects[i];
           eff.age += dt;
+          const isBleeding = eff.type === 'Bleeding';
+          const preset = eff.preset;
+
+          if (isBleeding) {
+            const sevRank = eff.severity === 'severe' ? 3 : eff.severity === 'moderate' ? 2 : 1;
+            if (sevRank > maxBleedSeverityRank) maxBleedSeverityRank = sevRank;
+            activeBleedRateSum += preset ? preset.eblRate : 8;
+            if (eff.poolMesh && preset) {
+              const targetRadius = preset.poolMaxRadius * Math.min(1, 0.16 + eff.age * 0.34);
+              eff.poolMesh.scale.set(targetRadius, targetRadius, targetRadius);
+            }
+          }
+
+          const gravity = isBleeding && preset ? preset.gravity : 0.45;
+          const spread = isBleeding && preset ? preset.spread : 0.35;
+          const respawnUp = isBleeding && preset
+            ? preset.upVel * (preset.pulse ? (0.55 + 1.15 * arterialPulse) : 0.8)
+            : 0.2;
+
           const posAttr = eff.points.geometry.getAttribute('position');
           for (let p = 0; p < eff.velocities.length; p++) {
             const v = eff.velocities[p];
             let x = posAttr.getX(p) + v.x * dt;
             let y = posAttr.getY(p) + v.y * dt;
             let z = posAttr.getZ(p) + v.z * dt;
-            v.y -= (eff.type === 'Bleeding' ? 1.4 : 0.45) * dt;
+            v.y -= gravity * dt;
             if (y < -0.55) {
               x = (Math.random() - 0.5) * 0.06;
               y = 0;
               z = (Math.random() - 0.5) * 0.06;
               v.set(
-                (Math.random() - 0.5) * (eff.type === 'Bleeding' ? 0.8 : 0.35),
-                eff.type === 'Bleeding' ? 0.5 : 0.2,
-                (Math.random() - 0.5) * (eff.type === 'Bleeding' ? 0.8 : 0.35)
+                (Math.random() - 0.5) * spread,
+                respawnUp * (0.6 + Math.random() * 0.6),
+                (Math.random() - 0.5) * spread
               );
             }
             posAttr.setXYZ(p, x, y, z);
           }
           posAttr.needsUpdate = true;
+        }
+
+        const bloodVignetteEl = document.getElementById('blood-vignette');
+        const hudEblEl = document.getElementById('hud-ebl');
+        if (maxBleedSeverityRank > 0) {
+          if (gameState.procedureState === 'InProgress' && !demoState.active) {
+            gameState.estimatedBloodLossMl += Math.min(45, activeBleedRateSum) * dt;
+          }
+          if (bloodVignetteEl) {
+            const vigOpacity = maxBleedSeverityRank === 3
+              ? 0.72 + 0.22 * arterialPulse
+              : maxBleedSeverityRank === 2
+                ? 0.48
+                : 0.26;
+            bloodVignetteEl.style.opacity = String(vigOpacity.toFixed(2));
+          }
+          if (hudEblEl) {
+            hudEblEl.textContent = `เลือดออก: ${Math.round(gameState.estimatedBloodLossMl)} mL`;
+            hudEblEl.className = 'text-[11px] sm:text-sm font-bold text-rose-200 tabular-nums px-2 py-0.5 rounded-md bg-rose-900/80 border border-rose-400/70 animate-pulse';
+          }
+        } else {
+          if (bloodVignetteEl && bloodVignetteEl.style.opacity !== '0') {
+            bloodVignetteEl.style.opacity = '0';
+          }
+          if (hudEblEl && hudEblEl.classList.contains('animate-pulse')) {
+            hudEblEl.className = 'text-[11px] sm:text-sm font-semibold text-slate-300 tabular-nums px-2 py-0.5 rounded-md bg-slate-800/70 border border-slate-600/40';
+          }
         }
       }
 
