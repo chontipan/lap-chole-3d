@@ -1806,6 +1806,9 @@
             return { ok: false, isCritical: false, message: `${this.structureName} ถูกตัดไปแล้ว` };
           }
 
+          if (this.id === 'common_bile_duct') {
+            this.clearProximalDilation();
+          }
           const buildCutStumps = (damaged) => {
             clearStumpMeshes(this);
             const ts = this.clipRecords.map((r) => r.t).sort((a, b) => a - b);
@@ -1968,8 +1971,7 @@
           s.mat.needsUpdate = true;
         }
         if (!s.isDamaged) {
-          s.mat.color.copy(realistic ? new THREE.Color('#d8e2b5') : s.normalColor);
-          if (!realistic) s.mat.color.copy(s.normalColor);
+          s.mat.color.copy(realistic && s.codedMap ? new THREE.Color('#d8e2b5') : s.normalColor);
         }
       });
       if (!commonBileDuct.isObstructed) {
@@ -1984,10 +1986,30 @@
       }
       const last = placedClipHistory.pop();
       if (last && last.struct && last.record) {
-        const removed = last.struct.removeClipRecord(last.record);
+        const s = last.struct;
+        const removed = s.removeClipRecord(last.record);
         if (removed) {
-          audioManager.playClipApplied();
-          showAlert(`ถอดคลิปล่าสุดออกจาก ${last.struct.structureName} แล้ว`, false);
+          if (s.isCut && s.currentClips < s.requiredClips) {
+            s.isDamaged = true;
+            s.isBleedingControlled = false;
+            if (!s.stumpHitMesh) {
+              const hitPts = [];
+              for (let i = 0; i <= 10; i++) {
+                hitPts.push(s.curve.getPointAt(i / 10));
+              }
+              const hitGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(hitPts), 12, s.radius * 2.2, 12, false);
+              s.stumpHitMesh = new THREE.Mesh(hitGeo, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+              s.stumpGroup.add(s.stumpHitMesh);
+            }
+            const leakPos = s.mesh.getWorldPosition(new THREE.Vector3());
+            const sev = s.id === 'cystic_artery' ? 'severe' : 'moderate';
+            spawnComplicationEffect(s.leakTypeOnDamage, leakPos, sev);
+            audioManager.playWarningAlert();
+            showAlert(`คลิปหลุดจากตอ ${s.structureName}! เกิดการรั่วไหล — หนีบคลิปห้ามเลือดใหม่หรือใช้ Suction [6]`, true);
+          } else {
+            audioManager.playClipApplied();
+            showAlert(`ถอดคลิปล่าสุดออกจาก ${s.structureName} แล้ว`, false);
+          }
           refreshHud();
           return true;
         }
@@ -2049,7 +2071,7 @@
             (Math.random() - 0.5) * 5,
             (Math.random() - 0.5) * 5
           ),
-          floorY: -0.45 + Math.random() * 0.12,
+          floorY: -0.14 + Math.random() * 0.06,
           collected: false
         });
       }
@@ -2669,10 +2691,10 @@
         vignetteOpacity: '0.12'
       },
       posterior: {
-        pivot: new THREE.Vector3(-0.18, 0.12, 0.06),
-        yaw: -2.45,
-        pitch: 0.18,
-        distance: 2.35,
+        pivot: new THREE.Vector3(-0.12, 0.10, 0.06),
+        yaw: -1.75,
+        pitch: -0.10,
+        distance: 2.25,
         vignetteOpacity: '0.16'
       },
       calot: {
@@ -3360,13 +3382,16 @@
           showAlert('นำถุงน้ำดีใส่ Specimen Bag เรียบร้อยแล้ว', false);
           return;
         }
-        if (!isDetachedComplete()) {
+        if (!isDetachedComplete() && gameState.playMode !== 'free') {
           gameState.complicationCount++;
           recordDebriefNote('พยายามนำถุงน้ำดีใส่ Specimen Bag ก่อนเลาะออกจากตับครบ 100%');
           audioManager.playWarningAlert();
           showAlert('ต้องเลาะถุงน้ำดีออกจากตับให้เสร็จก่อนจึงจะนำใส่ Specimen Bag ได้ (-10 คะแนน)', true);
           addScore(-10);
           return;
+        }
+        if (!isDetachedComplete() && gameState.playMode === 'free' && gameState.baggingProgress === 0) {
+          showAlert('ข้อควรระวัง: กำลังเก็บถุงน้ำดีใส่ถุงก่อนเลาะออกจากเตียงตับครบ (โหมดอิสระ)', true);
         }
 
         gameState.baggingProgress = Math.min(1, gameState.baggingProgress + 0.50);
